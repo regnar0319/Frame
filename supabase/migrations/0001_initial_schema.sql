@@ -1,5 +1,5 @@
 -- =====================================================================
--- CREWLINE: professional network for the Indian entertainment industry
+-- FRAME: professional network for the Indian entertainment industry
 -- "Every craft. Connected."   Supabase / PostgreSQL schema
 -- Run in the Supabase SQL editor (or split into /supabase/migrations).
 -- =====================================================================
