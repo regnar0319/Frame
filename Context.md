@@ -1,6 +1,6 @@
-# Context.md: Crewline
+# Context.md: Frame
 
-> **Crewline** is a professional network for India's entertainment industry. *"Every craft. Connected."*
+> **Frame** is a professional network for India's entertainment industry. *"Every craft. Connected."*
 > People from every department (acting to stunts) build a verified portfolio and credits, find collaborators, join projects, and apply to jobs. Production houses hire through a recruiter studio.
 > Voice: warm, respectful of every role ("No small roles. Only shared vision."), India-first.
 > Read this file before generating code. `schema.sql` is the source of truth for the database.
@@ -43,7 +43,7 @@ fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
 borderRadius: { card: "12px", control: "8px", pill: "9999px" },
 ```
 
-**Typography:** page H1 28 to 32px semibold, tight tracking ("Your industry, in focus."); card titles 16 to 20px semibold; body 13 to 14px; meta 11 to 12px muted; **eyebrow labels** 9 to 10px UPPERCASE with wide tracking ("YOUR NEXT CHAPTER", "WORKSPACE"). Wordmark `CREWLINE` is heavy uppercase, with a tiny uppercase tagline `EVERY CRAFT. CONNECTED.`
+**Typography:** page H1 28 to 32px semibold, tight tracking ("Your industry, in focus."); card titles 16 to 20px semibold; body 13 to 14px; meta 11 to 12px muted; **eyebrow labels** 9 to 10px UPPERCASE with wide tracking ("YOUR NEXT CHAPTER", "WORKSPACE"). Wordmark `Frame` is heavy uppercase, with a tiny uppercase tagline `EVERY CRAFT. CONNECTED.`
 
 **App shell (all authenticated screens)**
 - **Left sidebar (white, ~190px):** wordmark and tagline; `WORKSPACE` nav: Home feed, Explore professionals, Departments, Projects, Opportunities, Messages, Recruiter studio, Credit wallet. Active item = black pill with white text. `YOUR NETWORK` block lists the user's collective (e.g. *Mumbai Film Collective, Independent cinema · India*). Bottom: user chip (avatar, name, "View your profile →") and `Settings ↗`.
@@ -162,7 +162,7 @@ borderRadius: { card: "12px", control: "8px", pill: "9999px" },
 
 Design decisions:
 - **Departments are the spine:** profiles, posts, positions and jobs all point at `departments`.
-- **Credits (credibility) vs credits (wallet)** are different things. Tables are named `project_credits` and `credit_*` to avoid confusion; UI says "Project credits" and "Crewline credits".
+- **Credits (credibility) vs credits (wallet)** are different things. Tables are named `project_credits` and `credit_*` to avoid confusion; UI says "Project credits" and "Frame credits".
 - Counters (likes, comments, shares, connections, collaborators, credits, completeness) are trigger- or RPC-maintained.
 - The wallet is an append-only ledger (`credit_transactions`) plus a cached `wallets.balance`, changed only inside `SECURITY DEFINER` functions.
 - Money is stored as integer **paise**; pay ranges on jobs are `numeric` with an explicit `pay_unit`.
@@ -367,7 +367,7 @@ Realtime channels: `messages` (by conversation) and `notifications` (by recipien
 - **Never bypass RLS** from the client. The service-role key is server-only, used for webhooks, admin, and background jobs.
 - Never write to `wallets`, `credit_transactions`, `payments` from app code except via the defined functions and webhook.
 - Use design tokens (`bg-canvas`, `text-ink`, `text-muted`, `border-line`, `bg-pill`); never hard-code hex values in components.
-- UI copy follows the Crewline voice: encouraging, concise, respectful of every craft. Use "Opportunities" (not Jobs), "Departments", "Project credits", "Crewline credits".
+- UI copy follows the Frame voice: encouraging, concise, respectful of every craft. Use "Opportunities" (not Jobs), "Departments", "Project credits", "Frame credits".
 - Format INR with `Intl.NumberFormat('en-IN')`; show pay with its unit.
 - Cursor pagination for feeds and messages; page size 20.
 - Accessibility: keyboard navigable, visible focus rings, ARIA labels on icon buttons, alt text on portfolio media.

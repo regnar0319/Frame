@@ -1,6 +1,6 @@
-# Crewline
+# Frame
 
-Crewline is a Next.js App Router starter for an India-first professional network
+Frame is a Next.js App Router starter for an India-first professional network
 for the entertainment industry. Screens are intentionally empty; this repository
 contains project setup and route scaffolding only.
 
