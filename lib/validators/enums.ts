@@ -1,0 +1,28 @@
+import { z } from "zod";
+import { Constants } from "@/types/database";
+
+export const applicationStatusSchema = z.enum(Constants.public.Enums.application_status);
+export const availabilityStatusSchema = z.enum(Constants.public.Enums.availability_status);
+export const bookmarkTargetSchema = z.enum(Constants.public.Enums.bookmark_target);
+export const compTypeSchema = z.enum(Constants.public.Enums.comp_type);
+export const connectionStatusSchema = z.enum(Constants.public.Enums.connection_status);
+export const creditStatusSchema = z.enum(Constants.public.Enums.credit_status);
+export const creditTxnTypeSchema = z.enum(Constants.public.Enums.credit_txn_type);
+export const engagementTypeSchema = z.enum(Constants.public.Enums.engagement_type);
+export const introStatusSchema = z.enum(Constants.public.Enums.intro_status);
+export const jobStatusSchema = z.enum(Constants.public.Enums.job_status);
+export const likeTargetSchema = z.enum(Constants.public.Enums.like_target);
+export const mediaKindSchema = z.enum(Constants.public.Enums.media_kind);
+export const notifTypeSchema = z.enum(Constants.public.Enums.notif_type);
+export const orgRoleSchema = z.enum(Constants.public.Enums.org_role);
+export const payUnitSchema = z.enum(Constants.public.Enums.pay_unit);
+export const paymentStatusSchema = z.enum(Constants.public.Enums.payment_status);
+export const positionStatusSchema = z.enum(Constants.public.Enums.position_status);
+export const postKindSchema = z.enum(Constants.public.Enums.post_kind);
+export const projectStatusSchema = z.enum(Constants.public.Enums.project_status);
+export const projectTypeSchema = z.enum(Constants.public.Enums.project_type);
+export const recommendationStateSchema = z.enum(Constants.public.Enums.recommendation_state);
+export const reportStatusSchema = z.enum(Constants.public.Enums.report_status);
+export const verificationKindSchema = z.enum(Constants.public.Enums.verification_kind);
+export const verificationStateSchema = z.enum(Constants.public.Enums.verification_state);
+export const workModeSchema = z.enum(Constants.public.Enums.work_mode);

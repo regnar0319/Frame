@@ -233,6 +233,10 @@ npm-debug.log*
 # Local environment variables
 .env*
 !.env.example
+.env.local
 
 # Streamlit
 .streamlit/secrets.toml
+
+# App source folder (the Python template above ignores lib/)
+!/lib/
