@@ -429,7 +429,7 @@ export default async function RecruiterJobPage({
                   applicationId={application.id}
                   status={application.status}
                   interviewAt={application.interview_at}
-                  recruiterNote={application.recruiter_note}
+                  recruiterNote={null}
                 />
               </Card>
             );

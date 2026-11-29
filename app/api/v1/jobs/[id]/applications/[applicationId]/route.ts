@@ -159,10 +159,6 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (validation.data.interviewAt !== undefined) {
       update.interview_at = validation.data.interviewAt;
     }
-    if (validation.data.recruiterNote !== undefined) {
-      update.recruiter_note = validation.data.recruiterNote;
-    }
-
     const { data: updatedApplication, error: updateError } = await supabase
       .from("job_applications")
       .update(update)
