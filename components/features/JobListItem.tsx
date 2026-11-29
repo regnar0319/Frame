@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { BadgeCheck } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { formatPay, type JobWithRelations } from "./JobDetail";
+
+type JobListItemProps = {
+  href: string;
+  job: JobWithRelations;
+  selected: boolean;
+};
+
+function workModeLabel(workMode: JobWithRelations["work_mode"]) {
+  switch (workMode) {
+    case "on_set":
+      return "On set";
+    case "hybrid":
+      return "Hybrid";
+    case "remote":
+      return "Remote";
+    default:
+      return null;
+  }
+}
+
+export default function JobListItem({
+  href,
+  job,
+  selected,
+}: JobListItemProps) {
+  const location = [job.city, workModeLabel(job.work_mode)]
+    .filter((value): value is string => Boolean(value))
+    .join(" · ");
+
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={selected ? "true" : undefined}
+      className="block rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+    >
+      <Card
+        className={`gap-2 p-4 transition-colors ${
+          selected
+            ? "border-ink bg-ink text-card"
+            : "border-line bg-card text-ink hover:border-ink"
+        }`}
+      >
+        <h2
+          className={`text-title font-semibold ${
+            selected ? "text-card" : "text-ink"
+          }`}
+        >
+          {job.title}
+        </h2>
+        <p
+          className={`flex items-center gap-1 text-body ${
+            selected ? "text-card" : "text-ink"
+          }`}
+        >
+          <span>{job.organization?.name}</span>
+          {job.organization?.is_verified && (
+            <BadgeCheck
+              aria-label="Verified organization"
+              role="img"
+              className="size-4 shrink-0"
+            />
+          )}
+        </p>
+        {location && (
+          <p className={`text-meta ${selected ? "text-card" : "text-muted"}`}>
+            {location}
+          </p>
+        )}
+        <p className={`text-meta ${selected ? "text-card" : "text-ink"}`}>
+          {formatPay(job)}
+        </p>
+      </Card>
+    </Link>
+  );
+}
