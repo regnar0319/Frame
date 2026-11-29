@@ -1,5 +1,406 @@
-import EmptyPage from "@/components/empty-page";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { listDepartments } from "@/lib/queries";
+import { createClient } from "@/lib/supabase/server";
+import JobDetail, {
+  type JobWithRelations,
+} from "@/components/features/JobDetail";
+import JobListItem from "@/components/features/JobListItem";
+import OpportunitiesFilters, {
+  type OpportunityFilters,
+} from "./opportunities-filters";
 
-export default function Page() {
-  return <EmptyPage />;
+export const metadata: Metadata = { title: "Opportunities" };
+
+const cities = [
+  "Mumbai",
+  "Delhi",
+  "Bengaluru",
+  "Hyderabad",
+  "Chennai",
+  "Kochi",
+  "Pune",
+  "Kolkata",
+] as const;
+const workModes = ["on_set", "hybrid", "remote"] as const;
+const compensations = ["paid", "stipend", "deferred", "unpaid"] as const;
+const payUnits = ["project", "day", "month", "hour"] as const;
+const sorts = ["recent", "pay"] as const;
+
+const searchParamsSchema = z.object({
+  q: z.string().trim().min(1).max(200).optional().catch(undefined),
+  department: z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(15))
+    .optional()
+    .catch(undefined),
+  city: z.enum(cities).optional().catch(undefined),
+  workMode: z.enum(workModes).optional().catch(undefined),
+  compensation: z.enum(compensations).optional().catch(undefined),
+  minPay: z
+    .string()
+    .regex(/^\d+(?:\.\d{1,2})?$/)
+    .transform(Number)
+    .pipe(z.number().finite().min(0))
+    .optional()
+    .catch(undefined),
+  payUnit: z.enum(payUnits).optional().catch(undefined),
+  sort: z.enum(sorts).optional().catch(undefined),
+  page: z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .transform(Number)
+    .pipe(z.number().int().max(5000))
+    .optional()
+    .catch(undefined),
+  job: z.string().uuid().optional().catch(undefined),
+});
+
+type PageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+const jobSelect =
+  "*, organization:organizations!jobs_organization_id_fkey(name,is_verified), department:departments!jobs_department_id_fkey(name), project:projects!jobs_project_id_fkey(title,type)";
+
+// TODO: remove mock once jobs are seeded
+const mockJobs: JobWithRelations[] = [
+  {
+    id: "00000000-0000-4000-8000-000000000001",
+    organization_id: "00000000-0000-4000-8000-000000000101",
+    project_id: null,
+    posted_by: "00000000-0000-4000-8000-000000000201",
+    title: "Film editor",
+    department_id: null,
+    category_label: null,
+    tagline: null,
+    description:
+      "We're looking for a thoughtful editor for Stories from the coast, a Malayalam short film. Work closely with our director and sound team to build a quiet, character-driven narrative.",
+    requirements: [
+      "3+ years of narrative editing experience",
+      "Avid, Premiere Pro or DaVinci Resolve",
+      "Malayalam understanding is a plus",
+      "A portfolio with clear project credits",
+    ],
+    compensation: "paid",
+    pay_min: 60000,
+    pay_max: 80000,
+    pay_unit: "project",
+    currency: "INR",
+    engagement: "contract",
+    work_mode: "hybrid",
+    city: "Kochi",
+    state: null,
+    duration_text: "4–6 weeks",
+    start_date: "2025-01-06",
+    min_experience_years: 3,
+    languages: ["ml"],
+    status: "open",
+    created_at: "2026-11-27T12:00:00.000Z",
+    updated_at: "2026-11-27T12:00:00.000Z",
+    expires_at: null,
+    organization: { name: "Parallel Pictures", is_verified: true },
+    department: { name: "Editing" },
+    project: null,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000002",
+    organization_id: "00000000-0000-4000-8000-000000000102",
+    project_id: null,
+    posted_by: "00000000-0000-4000-8000-000000000202",
+    title: "Location sound recordist",
+    department_id: null,
+    category_label: null,
+    tagline: null,
+    description: "",
+    requirements: [],
+    compensation: "paid",
+    pay_min: 8000,
+    pay_max: 12000,
+    pay_unit: "day",
+    currency: "INR",
+    engagement: "contract",
+    work_mode: "on_set",
+    city: "Kochi",
+    state: null,
+    duration_text: null,
+    start_date: null,
+    min_experience_years: null,
+    languages: null,
+    status: "open",
+    created_at: "2026-11-27T12:00:00.000Z",
+    updated_at: "2026-11-27T12:00:00.000Z",
+    expires_at: null,
+    organization: { name: "Coastline Collective", is_verified: true },
+    department: { name: "Sound & music" },
+    project: null,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000003",
+    organization_id: "00000000-0000-4000-8000-000000000103",
+    project_id: null,
+    posted_by: "00000000-0000-4000-8000-000000000203",
+    title: "VFX compositor",
+    department_id: null,
+    category_label: null,
+    tagline: null,
+    description: "",
+    requirements: [],
+    compensation: "paid",
+    pay_min: 70000,
+    pay_max: 100000,
+    pay_unit: "month",
+    currency: "INR",
+    engagement: "contract",
+    work_mode: "remote",
+    city: "Mumbai",
+    state: null,
+    duration_text: null,
+    start_date: null,
+    min_experience_years: null,
+    languages: null,
+    status: "open",
+    created_at: "2026-11-27T12:00:00.000Z",
+    updated_at: "2026-11-27T12:00:00.000Z",
+    expires_at: null,
+    organization: { name: "Frame by Frame", is_verified: true },
+    department: { name: "VFX & animation" },
+    project: null,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000004",
+    organization_id: "00000000-0000-4000-8000-000000000104",
+    project_id: null,
+    posted_by: "00000000-0000-4000-8000-000000000204",
+    title: "Makeup artist",
+    department_id: null,
+    category_label: null,
+    tagline: null,
+    description: "",
+    requirements: [],
+    compensation: "paid",
+    pay_min: 5000,
+    pay_max: 8000,
+    pay_unit: "day",
+    currency: "INR",
+    engagement: "contract",
+    work_mode: "on_set",
+    city: "Hyderabad",
+    state: null,
+    duration_text: null,
+    start_date: null,
+    min_experience_years: null,
+    languages: null,
+    status: "open",
+    created_at: "2026-11-27T12:00:00.000Z",
+    updated_at: "2026-11-27T12:00:00.000Z",
+    expires_at: null,
+    organization: { name: "Monsoon Studios", is_verified: true },
+    department: { name: "Makeup & hair" },
+    project: null,
+  },
+];
+
+export default async function OpportunitiesPage({ searchParams }: PageProps) {
+  const parsed = searchParamsSchema.parse(await searchParams);
+  const filters: OpportunityFilters = {
+    q: parsed.q,
+    department: parsed.department,
+    city: parsed.city,
+    workMode: parsed.workMode,
+    compensation: parsed.compensation,
+    minPay: parsed.minPay,
+    payUnit: parsed.payUnit,
+    sort: parsed.sort ?? "recent",
+    page: parsed.page ?? 1,
+    job: parsed.job,
+  };
+  const hasFilters = Boolean(
+    filters.q ||
+      filters.department ||
+      filters.city ||
+      filters.workMode ||
+      filters.compensation ||
+      filters.minPay !== undefined ||
+      filters.payUnit,
+  );
+  const db = await createClient();
+  let jobsQuery = db
+    .from("jobs")
+    .select(jobSelect, { count: "exact" })
+    .eq("status", "open");
+
+  if (filters.q) jobsQuery = jobsQuery.ilike("title", `%${filters.q}%`);
+  if (filters.department !== undefined) {
+    jobsQuery = jobsQuery.eq("department_id", filters.department);
+  }
+  if (filters.city) jobsQuery = jobsQuery.eq("city", filters.city);
+  if (filters.workMode) {
+    jobsQuery = jobsQuery.eq("work_mode", filters.workMode);
+  }
+  if (filters.compensation) {
+    jobsQuery = jobsQuery.eq("compensation", filters.compensation);
+  }
+  if (filters.minPay !== undefined) {
+    jobsQuery = jobsQuery.gte("pay_min", filters.minPay);
+  }
+  if (filters.payUnit) jobsQuery = jobsQuery.eq("pay_unit", filters.payUnit);
+
+  if (filters.sort === "pay") {
+    jobsQuery = jobsQuery
+      .order("pay_max", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false });
+  } else {
+    jobsQuery = jobsQuery.order("created_at", { ascending: false });
+  }
+
+  const [departments, result] = await Promise.all([
+    listDepartments(db),
+    jobsQuery.range((filters.page - 1) * 20, filters.page * 20 - 1),
+  ]);
+  if (result.error) {
+    throw new Error(result.error.message);
+  }
+
+  const useMock =
+    (result.data?.length ?? 0) === 0 && !hasFilters && filters.page === 1;
+  const jobs: JobWithRelations[] = useMock
+    ? mockJobs
+    : (result.data ?? []);
+  const totalCount = useMock ? mockJobs.length : (result.count ?? 0);
+  const selectedJob =
+    jobs.find((job) => job.id === filters.job) ?? jobs[0] ?? null;
+
+  let initialApplied = false;
+  if (selectedJob && !useMock) {
+    const {
+      data: { user },
+    } = await db.auth.getUser();
+    if (user) {
+      const { data: application, error } = await db
+        .from("job_applications")
+        .select("id, status")
+        .eq("job_id", selectedJob.id)
+        .eq("applicant_id", user.id)
+        .maybeSingle();
+      if (error) {
+        throw new Error(error.message);
+      }
+      initialApplied = Boolean(
+        application && application.status !== "withdrawn",
+      );
+    }
+  }
+
+  function makeHref(options: { page?: number; job?: string }) {
+    const params = new URLSearchParams();
+    if (filters.q) params.set("q", filters.q);
+    if (filters.department !== undefined) {
+      params.set("department", String(filters.department));
+    }
+    if (filters.city) params.set("city", filters.city);
+    if (filters.workMode) params.set("workMode", filters.workMode);
+    if (filters.compensation) {
+      params.set("compensation", filters.compensation);
+    }
+    if (filters.minPay !== undefined) {
+      params.set("minPay", String(filters.minPay));
+    }
+    if (filters.payUnit) params.set("payUnit", filters.payUnit);
+    if (filters.sort !== "recent") params.set("sort", filters.sort);
+    const targetPage = options.page ?? filters.page;
+    if (targetPage > 1) params.set("page", String(targetPage));
+    if (options.job) params.set("job", options.job);
+    const queryString = params.toString();
+    return queryString ? `/opportunities?${queryString}` : "/opportunities";
+  }
+
+  return (
+    <main className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-h1 font-semibold tracking-tight text-ink">
+            Good work starts here.
+          </h1>
+          <p className="text-body text-muted">
+            Meaningful opportunities for every entertainment professional.
+          </p>
+        </div>
+        <Link
+          href="/opportunities/applications"
+          className="text-meta text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        >
+          My applications ↗
+        </Link>
+      </header>
+
+      <OpportunitiesFilters
+        key={filters.q ?? ""}
+        departments={departments}
+        filters={filters}
+      />
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <section aria-label="Job opportunities" className="space-y-4">
+          <div className="space-y-3">
+            {jobs.map((job) => (
+              <JobListItem
+                key={job.id}
+                href={makeHref({ job: job.id })}
+                job={job}
+                selected={selectedJob?.id === job.id}
+              />
+            ))}
+          </div>
+          {jobs.length > 0 && (
+            <nav
+              aria-label="Opportunity pages"
+              className="flex justify-between"
+            >
+              {filters.page > 1 ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={makeHref({ page: filters.page - 1 })}>
+                    ← Previous
+                  </Link>
+                </Button>
+              ) : (
+                <span />
+              )}
+              {filters.page * 20 < totalCount && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={makeHref({ page: filters.page + 1 })}>
+                    Next →
+                  </Link>
+                </Button>
+              )}
+            </nav>
+          )}
+        </section>
+
+        <section aria-label="Selected opportunity">
+          {selectedJob ? (
+            <JobDetail
+              job={selectedJob}
+              initialApplied={initialApplied}
+              isMock={useMock}
+            />
+          ) : (
+            <Card className="min-h-80 items-center justify-center p-8 text-center">
+              <p className="text-body text-muted">
+                No opportunities match yet. Try widening your filters.
+              </p>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/opportunities">Reset filters</Link>
+              </Button>
+            </Card>
+          )}
+        </section>
+      </div>
+    </main>
+  );
 }
