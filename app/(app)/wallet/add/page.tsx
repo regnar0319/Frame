@@ -1,5 +1,5 @@
-import EmptyPage from "@/components/empty-page";
+import { redirect } from "next/navigation";
 
-export default function Page() {
-  return <EmptyPage />;
+export default function AddCreditsPage() {
+  redirect("/wallet#top-up");
 }

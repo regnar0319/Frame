@@ -1,5 +1,5 @@
-import EmptyPage from "@/components/empty-page";
+import Messages from "@/components/features/Messages";
 
 export default function Page() {
-  return <EmptyPage />;
+  return <Messages />;
 }
