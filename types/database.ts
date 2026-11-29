@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      application_notes: {
+        Row: {
+          application_id: string
+          author_id: string
+          body: string
+          created_at: string | null
+          id: string
+        }
+        Insert: {
+          application_id: string
+          author_id: string
+          body: string
+          created_at?: string | null
+          id?: string
+        }
+        Update: {
+          application_id?: string
+          author_id?: string
+          body?: string
+          created_at?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_notes_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "job_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_notes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blocks: {
         Row: {
           blocked_id: string
@@ -552,7 +591,6 @@ export type Database = {
           id: string
           interview_at: string | null
           job_id: string
-          recruiter_note: string | null
           status: Database["public"]["Enums"]["application_status"] | null
           updated_at: string | null
         }
@@ -563,7 +601,6 @@ export type Database = {
           id?: string
           interview_at?: string | null
           job_id: string
-          recruiter_note?: string | null
           status?: Database["public"]["Enums"]["application_status"] | null
           updated_at?: string | null
         }
@@ -574,7 +611,6 @@ export type Database = {
           id?: string
           interview_at?: string | null
           job_id?: string
-          recruiter_note?: string | null
           status?: Database["public"]["Enums"]["application_status"] | null
           updated_at?: string | null
         }
@@ -1356,7 +1392,6 @@ export type Database = {
           is_verified: boolean | null
           languages: string[] | null
           onboarding_completed: boolean | null
-          phone: string | null
           primary_role: string | null
           profile_completeness: number | null
           project_credits_count: number | null
@@ -1389,7 +1424,6 @@ export type Database = {
           is_verified?: boolean | null
           languages?: string[] | null
           onboarding_completed?: boolean | null
-          phone?: string | null
           primary_role?: string | null
           profile_completeness?: number | null
           project_credits_count?: number | null
@@ -1422,7 +1456,6 @@ export type Database = {
           is_verified?: boolean | null
           languages?: string[] | null
           onboarding_completed?: boolean | null
-          phone?: string | null
           primary_role?: string | null
           profile_completeness?: number | null
           project_credits_count?: number | null
@@ -1920,6 +1953,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_organization: {
+        Args: {
+          p_about?: string
+          p_city?: string
+          p_name: string
+          p_slug: string
+        }
+        Returns: string
+      }
       get_feed: {
         Args: { p_before?: string; p_limit?: number; p_tab?: string }
         Returns: {
@@ -1960,6 +2002,7 @@ export type Database = {
           status: string
         }[]
       }
+      is_conversation_member: { Args: { p_conv: string }; Returns: boolean }
       is_org_member: {
         Args: {
           p_org: string
@@ -2022,12 +2065,11 @@ export type Database = {
           years_experience: number
         }[]
       }
-      show_limit: { Args: never; Returns: number }
-      show_trgm: { Args: { "": string }; Returns: string[] }
       spend_credits: {
         Args: { p_message?: string; p_product: string; p_target?: string }
         Returns: number
       }
+      start_conversation: { Args: { p_recipient: string }; Returns: string }
       unread_conversations_count: { Args: never; Returns: number }
     }
     Enums: {
