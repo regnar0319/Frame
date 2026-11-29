@@ -1,6 +1,8 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Play } from "lucide-react";
+import { BadgeCheck, Play } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import ProfileHeader from "@/components/features/ProfileHeader";
 import ProfileTabs from "@/components/features/ProfileTabs";
 import { createClient } from "@/lib/supabase/server";
@@ -30,6 +32,17 @@ type SelectedCredit = {
   } | null;
 };
 
+const languageNames: Record<string, string> = {
+  hi: "Hindi",
+  en: "English",
+  mr: "Marathi",
+  ta: "Tamil",
+  te: "Telugu",
+  ml: "Malayalam",
+  kn: "Kannada",
+  bn: "Bengali",
+};
+
 function formatProjectType(type: string | null): string | null {
   if (!type) {
     return null;
@@ -39,6 +52,43 @@ function formatProjectType(type: string | null): string | null {
     .split("_")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+}
+
+function formatCreditProjectType(type: string | null): string | null {
+  if (!type) {
+    return null;
+  }
+
+  const words = type.replace(/_/g, " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function getCreditStatusLabel(
+  status: Row<"project_credits">["status"],
+): string | null {
+  switch (status) {
+    case "pending":
+      return "Pending";
+    case "verified":
+      return "Verified";
+    case "disputed":
+      return "Disputed";
+    default:
+      return null;
+  }
+}
+
+function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return "?";
+  }
+
+  const firstInitial = parts[0]?.charAt(0) ?? "";
+  const lastInitial = parts.length > 1
+    ? parts[parts.length - 1]?.charAt(0) ?? ""
+    : "";
+  return `${firstInitial}${lastInitial}`.toUpperCase();
 }
 
 export default async function ProfilePage({ params }: PageProps) {
@@ -59,6 +109,8 @@ export default async function ProfilePage({ params }: PageProps) {
     { data: portfolioData, error: portfolioError },
     { data: creditData, error: creditError },
     { data: tagData, error: tagError },
+    { data: profileCreditsData, error: profileCreditsError },
+    { data: recommendationsData, error: recommendationsError },
   ] = await Promise.all([
     db
       .from("spotlights")
@@ -88,9 +140,26 @@ export default async function ProfilePage({ params }: PageProps) {
       .maybeSingle(),
     db
       .from("profile_tags")
-      .select("tag,position")
+      .select("tag,kind,position")
       .eq("profile_id", profile.id)
       .order("position", { ascending: true, nullsFirst: false }),
+    db
+      .from("project_credits")
+      .select(
+        "id,role_title,year,status,created_at,project:projects!project_credits_project_id_fkey(title,type,release_year)",
+      )
+      .eq("profile_id", profile.id)
+      .order("year", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false, nullsFirst: false }),
+    db
+      .from("recommendations")
+      .select(
+        "id,body,relationship,created_at,author:profiles!recommendations_author_id_fkey(full_name,headline,primary_role,avatar_url,username)",
+      )
+      .eq("recipient_id", profile.id)
+      .eq("status", "visible")
+      .order("created_at", { ascending: false, nullsFirst: false })
+      .limit(20),
   ]);
 
   const featuredDepartment = spotlightError
@@ -111,6 +180,56 @@ export default async function ProfilePage({ params }: PageProps) {
   const tags = tagError
     ? []
     : (tagData ?? []).map(({ tag }) => tag.trim()).filter(Boolean);
+  const profileCredits = profileCreditsError
+    ? []
+    : [...(profileCreditsData ?? [])].sort((left, right) => {
+        const leftYear =
+          left.year ?? left.project?.release_year ?? Number.NEGATIVE_INFINITY;
+        const rightYear =
+          right.year ?? right.project?.release_year ?? Number.NEGATIVE_INFINITY;
+
+        if (leftYear !== rightYear) {
+          return rightYear - leftYear;
+        }
+
+        const leftCreatedAt = left.created_at
+          ? Date.parse(left.created_at)
+          : 0;
+        const rightCreatedAt = right.created_at
+          ? Date.parse(right.created_at)
+          : 0;
+        return (
+          (Number.isNaN(rightCreatedAt) ? 0 : rightCreatedAt) -
+          (Number.isNaN(leftCreatedAt) ? 0 : leftCreatedAt)
+        );
+      });
+  const recommendations = recommendationsError
+    ? []
+    : recommendationsData ?? [];
+  const languages = (profile.languages ?? [])
+    .map((code) => languageNames[code] ?? code)
+    .filter(Boolean);
+  const bio = profile.bio?.trim() || null;
+  const tagsByKind = new Map<string, string[]>();
+  if (!tagError) {
+    for (const { tag, kind } of tagData ?? []) {
+      const trimmedTag = tag.trim();
+      if (trimmedTag) {
+        const group = tagsByKind.get(kind) ?? [];
+        group.push(trimmedTag);
+        tagsByKind.set(kind, group);
+      }
+    }
+  }
+  const tagGroups = Array.from(tagsByKind, ([kind, groupTags]) => ({
+    kind,
+    tags: groupTags,
+  }));
+  const isAboutEmpty =
+    !bio &&
+    languages.length === 0 &&
+    profile.years_experience === null &&
+    tagGroups.length === 0;
   const showreelImage = portfolioItem?.media?.thumbnail_url?.trim() || null;
   const showreelLabel = portfolioItem
     ? [
@@ -143,19 +262,183 @@ export default async function ProfilePage({ params }: PageProps) {
         />
 
         <ProfileTabs
-          about={
-            <div className="rounded-card border border-line bg-card p-6 text-body text-muted">
-              Coming next.
-            </div>
-          }
           credits={
-            <div className="rounded-card border border-line bg-card p-6 text-body text-muted">
-              Coming next.
+            <div className="rounded-card border border-line bg-card p-6">
+              <h2 className="text-title font-semibold text-ink">
+                Project credits
+              </h2>
+              {profileCredits.length > 0 ? (
+                <div className="mt-4 divide-y divide-line border-t border-line">
+                  {profileCredits.map((credit) => {
+                    const creditYear =
+                      credit.year ?? credit.project?.release_year ?? null;
+                    const details = [
+                      credit.role_title,
+                      formatCreditProjectType(credit.project?.type ?? null),
+                      creditYear === null ? null : String(creditYear),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+
+                    return (
+                      <div className="py-4" key={credit.id}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {credit.project?.title && (
+                            <h3 className="text-body font-semibold text-ink">
+                              {credit.project.title}
+                            </h3>
+                          )}
+                          {credit.status === "verified" && (
+                            <BadgeCheck
+                              aria-label="Verified"
+                              className="size-4 text-ink"
+                              role="img"
+                            />
+                          )}
+                          {credit.status && (
+                            <span className="text-meta text-muted">
+                              {getCreditStatusLabel(credit.status)}
+                            </span>
+                          )}
+                        </div>
+                        {details && (
+                          <p className="mt-1 text-meta text-muted">
+                            {details}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-4 text-body text-muted">
+                  No project credits yet.
+                </p>
+              )}
             </div>
           }
           recommendations={
-            <div className="rounded-card border border-line bg-card p-6 text-body text-muted">
-              Coming next.
+            <div className="rounded-card border border-line bg-card p-6">
+              <h2 className="text-title font-semibold text-ink">
+                Recommendations
+              </h2>
+              {recommendations.length > 0 ? (
+                <div className="mt-4 divide-y divide-line border-t border-line">
+                  {recommendations.map((recommendation) => {
+                    const author = recommendation.author;
+                    const authorRole =
+                      author?.headline?.trim() ||
+                      author?.primary_role?.trim() ||
+                      null;
+                    const relationship =
+                      recommendation.relationship?.trim() || null;
+
+                    return (
+                      <article className="py-5" key={recommendation.id}>
+                        {author && (
+                          <Link
+                            className="inline-flex items-center gap-3 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                            href={`/${author.username}`}
+                          >
+                            <Avatar
+                              aria-label={`${author.full_name} profile photo`}
+                              className="size-10"
+                            >
+                              <AvatarImage
+                                alt={`${author.full_name} profile photo`}
+                                src={author.avatar_url ?? undefined}
+                              />
+                              <AvatarFallback>
+                                {getInitials(author.full_name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="flex flex-col">
+                              <span className="text-body font-semibold text-ink">
+                                {author.full_name}
+                              </span>
+                              {authorRole && (
+                                <span className="text-meta text-muted">
+                                  {authorRole}
+                                </span>
+                              )}
+                            </span>
+                          </Link>
+                        )}
+                        {relationship && (
+                          <p className="mt-3 text-meta text-muted">
+                            {relationship}
+                          </p>
+                        )}
+                        <p className="mt-3 text-body text-ink">
+                          {recommendation.body}
+                        </p>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-4 text-body text-muted">
+                  No recommendations yet.
+                </p>
+              )}
+            </div>
+          }
+          about={
+            <div className="rounded-card border border-line bg-card p-6">
+              <h2 className="text-title font-semibold text-ink">About</h2>
+              {isAboutEmpty ? (
+                <p className="mt-4 text-body text-muted">
+                  Nothing to show yet.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-5">
+                  {bio && <p className="text-body text-ink">{bio}</p>}
+                  {languages.length > 0 && (
+                    <div>
+                      <h3 className="text-eyebrow font-medium uppercase text-muted">
+                        Languages
+                      </h3>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {languages.map((language, index) => (
+                          <span
+                            className="rounded-pill bg-pill px-2 py-1 text-meta text-ink"
+                            key={`${language}-${index}`}
+                          >
+                            {language}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {profile.years_experience !== null && (
+                    <div>
+                      <h3 className="text-eyebrow font-medium uppercase text-muted">
+                        Experience
+                      </h3>
+                      <p className="mt-2 text-body text-ink">
+                        {profile.years_experience} years
+                      </p>
+                    </div>
+                  )}
+                  {tagGroups.map(({ kind, tags: groupTags }) => (
+                    <div key={kind}>
+                      <h3 className="text-eyebrow font-medium uppercase text-muted">
+                        {kind.toUpperCase()}
+                      </h3>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {groupTags.map((tag) => (
+                          <span
+                            className="rounded-pill bg-pill px-2 py-1 text-meta text-ink"
+                            key={`${kind}-${tag}`}
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           }
           portfolio={
