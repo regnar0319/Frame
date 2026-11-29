@@ -90,6 +90,11 @@ export default function LoginPage() {
         password: demoPassword,
       });
 
+      if (error) {
+        setErrorMessage("Incorrect details. Please try again.");
+        return;
+      }
+
       redirectHome();
     } catch {
       setErrorMessage("Incorrect details. Please try again.");
