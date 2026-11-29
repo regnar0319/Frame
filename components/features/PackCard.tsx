@@ -4,40 +4,30 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 type PackCardProps = {
-  credits: number;
-  pricePaise: number;
-  tagline?: string;
-  onSelect?: () => void;
-  disabled?: boolean;
+  pack: {
+    id: number;
+    credits: number;
+    price_paise: number;
+    tagline: string | null;
+  };
+  onSelect: () => void;
 };
 
-const numberFormatter = new Intl.NumberFormat("en-IN");
 const rupeeFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
   maximumFractionDigits: 0,
 });
 
-export default function PackCard({
-  credits,
-  pricePaise,
-  tagline,
-  onSelect,
-  disabled,
-}: PackCardProps) {
-  const formattedCredits = Number.isFinite(credits)
-    ? numberFormatter.format(credits)
-    : "—";
-  const formattedPrice = Number.isFinite(pricePaise)
-    ? rupeeFormatter.format(pricePaise / 100)
-    : "—";
-  const visibleTagline = tagline?.trim();
+export default function PackCard({ pack, onSelect }: PackCardProps) {
+  const formattedPrice = rupeeFormatter.format(pack.price_paise / 100);
+  const visibleTagline = pack.tagline?.trim();
 
   return (
     <Card className="h-full justify-between gap-6 p-5">
       <div className="space-y-1">
         <h3 className="text-title font-semibold text-ink">
-          {formattedCredits} credits
+          {new Intl.NumberFormat("en-IN").format(pack.credits)} credits
         </h3>
         {visibleTagline && (
           <p className="text-meta text-muted">{visibleTagline}</p>
@@ -46,10 +36,9 @@ export default function PackCard({
       <div className="flex items-center justify-between gap-3">
         <p className="text-title font-semibold text-ink">{formattedPrice}</p>
         <Button
-          disabled={disabled}
           onClick={onSelect}
           type="button"
-          variant="outline"
+          variant="secondary"
         >
           Select pack →
         </Button>

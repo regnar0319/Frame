@@ -12,9 +12,9 @@ export default function WalletBalance({ balance }: WalletBalanceProps) {
     : "—";
 
   return (
-    <Card className="min-h-44 justify-between gap-4 border-ink bg-ink p-6 text-card">
+    <Card className="min-h-44 justify-between gap-4 bg-ink p-6 text-card">
       <p className="text-eyebrow font-medium uppercase opacity-70">
-        Your available balance
+        YOUR AVAILABLE BALANCE
       </p>
       <div>
         <p
@@ -27,7 +27,7 @@ export default function WalletBalance({ balance }: WalletBalanceProps) {
           Crewline credits
         </p>
       </div>
-      <p className="text-meta opacity-70">
+      <p className="text-card/60 text-meta">
         No expiry · Not redeemable for cash
       </p>
     </Card>
