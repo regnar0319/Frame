@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +21,30 @@ import { updateProfileSchema } from "@/lib/validators/profile";
 type ApiResponse<T> = {
   data: T | null;
   error: { message: string } | null;
+};
+
+type CreditItem = {
+  id: string;
+  roleTitle: string;
+  year: number | null;
+  projectTitle: string | null;
+  projectType: string | null;
+  status: Row<"project_credits">["status"];
+  proofUrl: string | null;
+  verifiedAt: string | null;
+};
+
+type CreditsData = {
+  credits: CreditItem[];
+  summary: { verifiedCount: number; totalCount: number };
+};
+
+type CreditRowState = {
+  draft: string;
+  isSaving: boolean;
+  isVerifying: boolean;
+  error: string;
+  saved: boolean;
 };
 
 type ProfileLoadResult =
@@ -49,6 +80,7 @@ const languageNames: Record<(typeof SUPPORTED_LANGUAGES)[number], string> = {
 export default function EditProfilePage() {
   const { username } = useParams<{ username: string }>();
   const router = useRouter();
+  const creditsRequested = useRef(false);
   const [profile, setProfile] = useState<Row<"profiles"> | null>(null);
   const [form, setForm] = useState<ProfileForm>({
     fullName: "",
@@ -66,6 +98,15 @@ export default function EditProfilePage() {
   const [loadError, setLoadError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [credits, setCredits] = useState<CreditItem[]>([]);
+  const [creditSummary, setCreditSummary] = useState<CreditsData["summary"] | null>(
+    null,
+  );
+  const [creditRows, setCreditRows] = useState<Record<string, CreditRowState>>(
+    {},
+  );
+  const [areCreditsLoading, setAreCreditsLoading] = useState(false);
+  const [creditsLoadError, setCreditsLoadError] = useState(false);
 
   const fetchProfile = useCallback(async (): Promise<ProfileLoadResult> => {
     try {
@@ -139,6 +180,177 @@ export default function EditProfilePage() {
       active = false;
     };
   }, [applyProfileLoad, fetchProfile]);
+
+  const loadCredits = useCallback(async () => {
+    setAreCreditsLoading(true);
+    setCreditsLoadError(false);
+    try {
+      const response = await fetch("/api/v1/me/credits");
+      const result = (await response.json()) as ApiResponse<CreditsData>;
+      if (!response.ok || !result.data) {
+        setCreditsLoadError(true);
+        return;
+      }
+
+      setCredits(result.data.credits);
+      setCreditSummary(result.data.summary);
+      setCreditRows(
+        Object.fromEntries(
+          result.data.credits.map((credit) => [
+            credit.id,
+            {
+              draft: credit.proofUrl ?? "",
+              isSaving: false,
+              isVerifying: false,
+              error: "",
+              saved: false,
+            },
+          ]),
+        ),
+      );
+    } catch {
+      setCreditsLoadError(true);
+    } finally {
+      setAreCreditsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!profile || creditsRequested.current) {
+      return;
+    }
+    creditsRequested.current = true;
+    void loadCredits();
+  }, [loadCredits, profile]);
+
+  function updateCreditRow(id: string, updates: Partial<CreditRowState>) {
+    setCreditRows((current) => ({
+      ...current,
+      [id]: {
+        draft: current[id]?.draft ?? "",
+        isSaving: current[id]?.isSaving ?? false,
+        isVerifying: current[id]?.isVerifying ?? false,
+        error: current[id]?.error ?? "",
+        saved: current[id]?.saved ?? false,
+        ...updates,
+      },
+    }));
+  }
+
+  function replaceCredit(updatedCredit: CreditItem) {
+    const previousCredit = credits.find(
+      (credit) => credit.id === updatedCredit.id,
+    );
+    setCredits((current) => {
+      return current.map((credit) =>
+        credit.id === updatedCredit.id ? updatedCredit : credit,
+      );
+    });
+    if (previousCredit) {
+      const verifiedDelta =
+        Number(updatedCredit.status === "verified") -
+        Number(previousCredit.status === "verified");
+      setCreditSummary((summary) =>
+        summary
+          ? {
+              ...summary,
+              verifiedCount: summary.verifiedCount + verifiedDelta,
+            }
+          : summary,
+      );
+    }
+    updateCreditRow(updatedCredit.id, {
+      draft: updatedCredit.proofUrl ?? "",
+      isSaving: false,
+      isVerifying: false,
+      error: "",
+      saved: false,
+    });
+  }
+
+  async function saveProof(credit: CreditItem) {
+    const row = creditRows[credit.id];
+    const proofUrl = (row?.draft ?? credit.proofUrl ?? "").trim();
+    if (
+      proofUrl.length > 500 ||
+      (proofUrl !== "" && !/^https?:\/\//i.test(proofUrl))
+    ) {
+      updateCreditRow(credit.id, {
+        error: "Enter a valid http(s) link, up to 500 characters",
+        saved: false,
+      });
+      return;
+    }
+
+    updateCreditRow(credit.id, {
+      isSaving: true,
+      error: "",
+      saved: false,
+    });
+    try {
+      const response = await fetch(`/api/v1/me/credits/${credit.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ proofUrl: proofUrl || null }),
+      });
+      const result = (await response.json()) as ApiResponse<CreditItem>;
+      if (!response.ok || !result.data) {
+        updateCreditRow(credit.id, {
+          isSaving: false,
+          error: result.error?.message ?? "Could not save proof link.",
+        });
+        return;
+      }
+
+      replaceCredit(result.data);
+      updateCreditRow(credit.id, { saved: true });
+    } catch {
+      updateCreditRow(credit.id, {
+        isSaving: false,
+        error: "Could not save proof link.",
+      });
+    }
+  }
+
+  async function verifyCredit(credit: CreditItem) {
+    updateCreditRow(credit.id, {
+      isVerifying: true,
+      error: "",
+    });
+    try {
+      const response = await fetch(
+        `/api/v1/me/credits/${credit.id}/demo-verify`,
+        { method: "POST" },
+      );
+      const result = (await response.json()) as ApiResponse<CreditItem>;
+      if (!response.ok || !result.data) {
+        updateCreditRow(credit.id, {
+          isVerifying: false,
+          error:
+            response.status === 403
+              ? "Demo verification is disabled."
+              : result.error?.message ?? "Could not verify credit.",
+        });
+        return;
+      }
+
+      replaceCredit(result.data);
+    } catch {
+      updateCreditRow(credit.id, {
+        isVerifying: false,
+        error: "Could not verify credit.",
+      });
+    }
+  }
+
+  function readableProjectType(projectType: string | null) {
+    if (!projectType) {
+      return "";
+    }
+    return projectType
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
 
   function toggleLanguage(language: (typeof SUPPORTED_LANGUAGES)[number]) {
     setForm((current) => ({
@@ -525,6 +737,157 @@ export default function EditProfilePage() {
               </div>
             </CardContent>
           </form>
+        </Card>
+
+        <Card className="mt-6 gap-0 p-0">
+          <CardHeader className="gap-2 border-b border-line px-6 py-6">
+            <CardTitle className="text-title font-semibold text-ink">
+              Project credits
+            </CardTitle>
+            <CardDescription className="text-meta text-muted">
+              Add a link to prove your work, such as IMDb, Vimeo or a festival
+              page.
+            </CardDescription>
+            {creditSummary && (
+              <p className="text-meta text-muted">
+                {creditSummary.verifiedCount} of {creditSummary.totalCount}{" "}
+                credits verified
+              </p>
+            )}
+          </CardHeader>
+          <CardContent className="px-6 py-6">
+            {areCreditsLoading ? (
+              <p className="text-body text-muted">Loading credits…</p>
+            ) : creditsLoadError ? (
+              <div className="space-y-3">
+                <p className="text-body text-muted" role="alert">
+                  Could not load your credits.
+                </p>
+                <Button onClick={() => void loadCredits()} variant="secondary">
+                  Try again
+                </Button>
+              </div>
+            ) : credits.length === 0 ? (
+              <p className="text-body text-muted">No project credits yet.</p>
+            ) : (
+              <div className="divide-y divide-line">
+                {credits.map((credit) => {
+                  const row = creditRows[credit.id];
+                  const statusLabel =
+                    credit.status === "verified"
+                      ? "Verified"
+                      : credit.status === "disputed"
+                        ? "Disputed"
+                        : credit.status === "pending" && credit.proofUrl
+                          ? "Pending review"
+                          : "Unverified";
+                  const projectDetails = [
+                    credit.roleTitle,
+                    credit.projectType
+                      ? readableProjectType(credit.projectType)
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  const projectYear =
+                    credit.year === null ? "" : String(credit.year);
+
+                  return (
+                    <div
+                      className="space-y-4 py-5 first:pt-0 last:pb-0"
+                      key={credit.id}
+                    >
+                      <div className="space-y-2">
+                        <h3 className="text-body font-medium text-ink">
+                          {credit.projectTitle || "Untitled project"}
+                        </h3>
+                        {(projectDetails || projectYear) && (
+                          <p className="text-meta text-muted">
+                            {[projectDetails, projectYear]
+                              .filter(Boolean)
+                              .join(", ")}
+                          </p>
+                        )}
+                        <span className="inline-flex items-center gap-1 rounded-pill bg-pill px-2.5 py-1 text-meta text-ink">
+                          {credit.status === "verified" && (
+                            <BadgeCheck aria-hidden="true" className="size-4" />
+                          )}
+                          {statusLabel}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label
+                          className="text-meta font-medium text-ink"
+                          htmlFor={`proof-${credit.id}`}
+                        >
+                          Proof link
+                        </label>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <Input
+                            id={`proof-${credit.id}`}
+                            onChange={(event) =>
+                              updateCreditRow(credit.id, {
+                                draft: event.target.value,
+                                error: "",
+                                saved: false,
+                              })
+                            }
+                            placeholder="https://www.imdb.com/title/…"
+                            type="url"
+                            value={row?.draft ?? credit.proofUrl ?? ""}
+                          />
+                          <Button
+                            className="focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                            disabled={
+                              row?.isSaving ||
+                              (row?.draft ?? credit.proofUrl ?? "") ===
+                                (credit.proofUrl ?? "")
+                            }
+                            onClick={() => void saveProof(credit)}
+                            type="button"
+                            variant="secondary"
+                          >
+                            {row?.isSaving ? "Saving…" : "Save link"}
+                          </Button>
+                        </div>
+                        {row?.error && (
+                          <p className="text-meta text-ink" role="alert">
+                            {row.error}
+                          </p>
+                        )}
+                        {row?.saved && (
+                          <p className="text-meta text-muted">Saved</p>
+                        )}
+                        {credit.proofUrl && (
+                          <a
+                            className="inline-block text-meta text-ink underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                            href={credit.proofUrl}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            View proof ↗
+                          </a>
+                        )}
+                      </div>
+
+                      {credit.status === "pending" && credit.proofUrl && (
+                        <Button
+                          className="focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                          disabled={row?.isVerifying || row?.isSaving}
+                          onClick={() => void verifyCredit(credit)}
+                          type="button"
+                          variant="outline"
+                        >
+                          {row?.isVerifying ? "Verifying…" : "Verify (demo)"}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
         </Card>
       </div>
     </main>
