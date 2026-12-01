@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { Menu, Search, X } from "lucide-react";
+import { Menu, Moon, Search, Sun, X } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -10,7 +10,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { SidebarContent } from "@/components/features/Sidebar";
-import { cn } from "@/lib/utils";
 import type { Database } from "@/types/database";
 
 interface TopbarProps {
@@ -47,6 +46,21 @@ function getRouteTitle(pathname: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const THEME_EVENT = "crewline-theme";
+
+function subscribeTheme(callback: () => void) {
+  window.addEventListener(THEME_EVENT, callback);
+  return () => window.removeEventListener(THEME_EVENT, callback);
+}
+
+function getThemeSnapshot(): "light" | "dark" {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+function getThemeServerSnapshot(): null {
+  return null;
+}
+
 export function Topbar({
   hasUnreadNotifications = true,
   name = "Crewline Member",
@@ -54,16 +68,59 @@ export function Topbar({
   avatar = null,
 }: TopbarProps) {
   const pathname = usePathname();
+  const [prevPathname, setPrevPathname] = React.useState(pathname);
   const [query, setQuery] = React.useState("");
   const [language, setLanguage] = React.useState<"EN" | "HI">("EN");
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = React.useState(false);
 
-  // Close the drawer and mobile search bar on route change
-  React.useEffect(() => {
+  // Close the drawer and mobile search bar on route change without an effect
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
     setIsDrawerOpen(false);
     setIsMobileSearchOpen(false);
-  }, [pathname]);
+  }
+
+  const theme = React.useSyncExternalStore(
+    subscribeTheme,
+    getThemeSnapshot,
+    getThemeServerSnapshot,
+  );
+
+  // Known limitation: without a pre-hydration inline script in app/layout.tsx
+  // (protected in this sprint), returning dark-mode users may see a brief light flash on load.
+  React.useEffect(() => {
+    let initial: "light" | "dark" = "light";
+    try {
+      const saved = window.localStorage.getItem("crewline-theme");
+      if (saved === "dark" || saved === "light") {
+        initial = saved;
+      } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        initial = "dark";
+      }
+    } catch {
+      if (
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-color-scheme: dark)").matches
+      ) {
+        initial = "dark";
+      }
+    }
+
+    document.documentElement.classList.toggle("dark", initial === "dark");
+    window.dispatchEvent(new Event(THEME_EVENT));
+  }, []);
+
+  function handleToggleTheme() {
+    const next: "light" | "dark" = theme === "dark" ? "light" : "dark";
+    document.documentElement.classList.toggle("dark", next === "dark");
+    try {
+      window.localStorage.setItem("crewline-theme", next);
+    } catch {
+      // Ignore storage errors (e.g. private browsing or quota exceeded)
+    }
+    window.dispatchEvent(new Event(THEME_EVENT));
+  }
 
   const title = getRouteTitle(pathname);
 
@@ -102,8 +159,8 @@ export function Topbar({
           />
         </div>
 
-        {/* Right: INDIA / EN and Notifications • (plain text buttons) */}
-        <div className="flex shrink-0 items-center gap-4 sm:gap-6">
+        {/* Right: Theme toggle, INDIA / EN and Notifications • */}
+        <div className="flex shrink-0 items-center gap-3 sm:gap-5">
           {/* Mobile search toggle icon */}
           <button
             type="button"
@@ -117,6 +174,30 @@ export function Topbar({
               <Search className="size-4 shrink-0 text-muted" />
             )}
           </button>
+
+          {/* Dark / Light theme toggle */}
+          {theme !== null ? (
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={
+                theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+              }
+              aria-pressed={theme === "dark"}
+              className="flex size-7 items-center justify-center rounded-control border border-line text-muted transition-colors hover:bg-pill hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            >
+              {theme === "dark" ? (
+                <Sun className="size-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Moon className="size-3.5 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="flex size-7 items-center justify-center rounded-control border border-line text-muted"
+            />
+          )}
 
           {/* INDIA / EN plain text button */}
           <button
