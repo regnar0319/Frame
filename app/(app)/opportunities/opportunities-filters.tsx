@@ -78,13 +78,13 @@ export default function OpportunitiesFilters({
   }, [currentQuery, query, updateParameter]);
 
   return (
-    <Card className="flex-row items-center gap-2 p-2">
+    <Card className="flex-row flex-wrap items-center gap-2 p-2">
       <Input
         aria-label="Role or skill"
         placeholder="Role or skill"
         value={query}
         onChange={(event) => setQuery(event.currentTarget.value)}
-        className="flex-1"
+        className="w-full min-w-0 sm:w-auto sm:flex-1"
       />
       <label className="sr-only" htmlFor="department-filter">
         Department
@@ -96,7 +96,7 @@ export default function OpportunitiesFilters({
         onChange={(event) =>
           updateParameter("department", event.currentTarget.value || null)
         }
-        className="h-10 min-w-36 rounded-control border border-line bg-card px-3 text-meta text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+        className="h-10 w-full min-w-0 rounded-control border border-line bg-card px-3 text-meta text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:w-auto sm:min-w-36 sm:flex-1"
       >
         <option value="">All departments</option>
         {departments.map((department) => (
@@ -116,7 +116,7 @@ export default function OpportunitiesFilters({
         onChange={(event) =>
           updateParameter("city", event.currentTarget.value || null)
         }
-        className="h-10 min-w-36 rounded-control border border-line bg-card px-3 text-meta text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+        className="h-10 w-full min-w-0 rounded-control border border-line bg-card px-3 text-meta text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:w-auto sm:min-w-36 sm:flex-1"
       >
         <option value="">Anywhere in India</option>
         {cities.map((city) => (
@@ -130,9 +130,12 @@ export default function OpportunitiesFilters({
         type="button"
         variant="ghost"
         aria-label="More filters"
-        className="shrink-0"
+        disabled
+        aria-disabled="true"
+        title="Coming soon"
       >
         Filters <span aria-hidden="true">▦</span>
+        <span className="text-meta text-muted">Soon</span>
       </Button>
     </Card>
   );

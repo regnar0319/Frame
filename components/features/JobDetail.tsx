@@ -1,8 +1,8 @@
-import { BadgeCheck } from "lucide-react";
 import type { Row } from "@/lib/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import VerifiedProductionHouseBadge from "@/components/features/VerifiedProductionHouseBadge";
 import ApplyButton from "@/app/(app)/opportunities/apply-button";
 
 export type JobWithRelations = Row<"jobs"> & {
@@ -166,11 +166,7 @@ export default function JobDetail({
         <p className="flex flex-wrap items-center gap-1.5 text-meta text-muted">
           <span>{job.organization?.name}</span>
           {job.organization?.is_verified && (
-            <BadgeCheck
-              aria-label="Verified organization"
-              role="img"
-              className="size-4"
-            />
+            <VerifiedProductionHouseBadge />
           )}
           {posted && <span>· {posted}</span>}
         </p>
@@ -217,8 +213,15 @@ export default function JobDetail({
           initialApplied={initialApplied}
           canApply={job.status === "open" && !isMock}
         />
-        <Button type="button" variant="secondary">
+        <Button
+          type="button"
+          variant="secondary"
+          disabled
+          aria-disabled="true"
+          title="Coming soon"
+        >
           Message recruiter
+          <span className="text-meta text-muted">Coming soon</span>
         </Button>
       </div>
     </Card>
