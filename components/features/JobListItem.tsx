@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { RatingStars } from "@/components/features/RatingStars";
 import { formatPay, type JobWithRelations } from "./JobDetail";
 
 type JobListItemProps = {
   href: string;
   job: JobWithRelations;
   selected: boolean;
+  orgRating?: { average: number; count: number } | null;
 };
 
 function workModeLabel(workMode: JobWithRelations["work_mode"]) {
@@ -26,6 +28,7 @@ export default function JobListItem({
   href,
   job,
   selected,
+  orgRating = null,
 }: JobListItemProps) {
   const location = [job.city, workModeLabel(job.work_mode)]
     .filter((value): value is string => Boolean(value))
@@ -74,6 +77,12 @@ export default function JobListItem({
         <p className={`text-meta ${selected ? "text-accent-foreground/90" : "text-ink"}`}>
           {formatPay(job)}
         </p>
+        <RatingStars
+          rating={orgRating?.average ?? 0}
+          count={orgRating?.count ?? 0}
+          size="sm"
+          inverted={selected}
+        />
       </Card>
     </Link>
   );
