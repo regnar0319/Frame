@@ -22,6 +22,7 @@ export type Database = {
           created_at: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           application_id: string
           author_id: string
@@ -58,6 +59,7 @@ export type Database = {
           blocked_id: string
           blocker_id: string
         }
+        ComputedFields: never
         Insert: {
           blocked_id: string
           blocker_id: string
@@ -90,6 +92,7 @@ export type Database = {
           target_type: Database["public"]["Enums"]["bookmark_target"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           target_id: string
@@ -119,6 +122,7 @@ export type Database = {
           joined_at: string | null
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           collective_id: string
           is_admin?: boolean | null
@@ -161,6 +165,7 @@ export type Database = {
           region: string | null
           slug: string
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           cover_url?: string | null
@@ -205,6 +210,7 @@ export type Database = {
           parent_id: string | null
           post_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body: string
@@ -257,6 +263,7 @@ export type Database = {
           responded_at: string | null
           status: Database["public"]["Enums"]["connection_status"] | null
         }
+        ComputedFields: never
         Insert: {
           addressee_id: string
           created_at?: string | null
@@ -298,6 +305,7 @@ export type Database = {
           last_read_at: string | null
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           last_read_at?: string | null
@@ -333,6 +341,7 @@ export type Database = {
           kind: string | null
           last_message_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -365,6 +374,7 @@ export type Database = {
           price_paise: number
           tagline: string | null
         }
+        ComputedFields: never
         Insert: {
           credits: number
           id: number
@@ -388,6 +398,7 @@ export type Database = {
           description: string
           is_active: boolean | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           cost: number
@@ -413,6 +424,7 @@ export type Database = {
           reference_id: string | null
           type: Database["public"]["Enums"]["credit_txn_type"]
         }
+        ComputedFields: never
         Insert: {
           amount: number
           balance_after: number
@@ -450,6 +462,7 @@ export type Database = {
           sample_roles: string[]
           slug: string
         }
+        ComputedFields: never
         Insert: {
           id: number
           name: string
@@ -474,6 +487,7 @@ export type Database = {
           start_date: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           company?: string | null
           description?: string | null
@@ -508,6 +522,7 @@ export type Database = {
           follower_id: string
           following_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           follower_id: string
@@ -546,6 +561,7 @@ export type Database = {
           sender_id: string
           status: Database["public"]["Enums"]["intro_status"] | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           credits_spent: number
@@ -594,6 +610,7 @@ export type Database = {
           status: Database["public"]["Enums"]["application_status"] | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           applicant_id: string
           cover_note?: string | null
@@ -661,6 +678,7 @@ export type Database = {
           updated_at: string | null
           work_mode: Database["public"]["Enums"]["work_mode"] | null
         }
+        ComputedFields: never
         Insert: {
           category_label?: string | null
           city?: string | null
@@ -757,6 +775,7 @@ export type Database = {
           target_type: Database["public"]["Enums"]["like_target"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           target_id: string
@@ -791,6 +810,7 @@ export type Database = {
           thumbnail_url: string | null
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           duration_seconds?: number | null
@@ -832,6 +852,7 @@ export type Database = {
           id: string
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           attachment_url?: string | null
           body?: string | null
@@ -876,6 +897,7 @@ export type Database = {
           recipient_id: string
           type: Database["public"]["Enums"]["notif_type"]
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           created_at?: string | null
@@ -920,6 +942,7 @@ export type Database = {
           profile_id: string
           role: Database["public"]["Enums"]["org_role"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           organization_id: string
@@ -963,6 +986,7 @@ export type Database = {
           state: string | null
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           city?: string | null
@@ -1015,6 +1039,7 @@ export type Database = {
           provider_payment_id: string | null
           status: Database["public"]["Enums"]["payment_status"] | null
         }
+        ComputedFields: never
         Insert: {
           amount_paise: number
           created_at?: string | null
@@ -1075,6 +1100,7 @@ export type Database = {
           profile_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -1125,6 +1151,7 @@ export type Database = {
           position_id: string
           status: Database["public"]["Enums"]["application_status"] | null
         }
+        ComputedFields: never
         Insert: {
           applicant_id: string
           created_at?: string | null
@@ -1164,6 +1191,7 @@ export type Database = {
           position: number | null
           post_id: string
         }
+        ComputedFields: never
         Insert: {
           media_id: string
           position?: number | null
@@ -1197,6 +1225,7 @@ export type Database = {
           post_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           post_id: string
@@ -1241,6 +1270,7 @@ export type Database = {
           updated_at: string | null
           visibility: string | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body?: string | null
@@ -1310,6 +1340,7 @@ export type Database = {
           is_primary: boolean | null
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           department_id: number
           is_primary?: boolean | null
@@ -1345,6 +1376,7 @@ export type Database = {
           profile_id: string
           tag: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           kind?: string
@@ -1402,6 +1434,7 @@ export type Database = {
           username: string
           years_experience: number | null
         }
+        ComputedFields: never
         Insert: {
           availability?:
             | Database["public"]["Enums"]["availability_status"]
@@ -1427,7 +1460,7 @@ export type Database = {
           primary_role?: string | null
           profile_completeness?: number | null
           project_credits_count?: number | null
-          search?: unknown
+          search?: never
           state?: string | null
           ui_language?: string | null
           updated_at?: string | null
@@ -1459,7 +1492,7 @@ export type Database = {
           primary_role?: string | null
           profile_completeness?: number | null
           project_credits_count?: number | null
-          search?: unknown
+          search?: never
           state?: string | null
           ui_language?: string | null
           updated_at?: string | null
@@ -1478,12 +1511,14 @@ export type Database = {
           note: string | null
           profile_id: string
           project_id: string
+          proof_url: string | null
           role_title: string
           status: Database["public"]["Enums"]["credit_status"] | null
           verified_at: string | null
           verified_by: string | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           created_by?: string | null
@@ -1493,6 +1528,7 @@ export type Database = {
           note?: string | null
           profile_id: string
           project_id: string
+          proof_url?: string | null
           role_title: string
           status?: Database["public"]["Enums"]["credit_status"] | null
           verified_at?: string | null
@@ -1508,6 +1544,7 @@ export type Database = {
           note?: string | null
           profile_id?: string
           project_id?: string
+          proof_url?: string | null
           role_title?: string
           status?: Database["public"]["Enums"]["credit_status"] | null
           verified_at?: string | null
@@ -1564,6 +1601,7 @@ export type Database = {
           status: Database["public"]["Enums"]["position_status"] | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           department_id: number
@@ -1632,6 +1670,7 @@ export type Database = {
           type: Database["public"]["Enums"]["project_type"] | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           commitments?: string[] | null
@@ -1702,6 +1741,7 @@ export type Database = {
           relationship: string | null
           status: Database["public"]["Enums"]["recommendation_state"] | null
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body: string
@@ -1756,6 +1796,7 @@ export type Database = {
           target_id: string
           target_type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1794,6 +1835,7 @@ export type Database = {
           owner_id: string
           query: string | null
         }
+        ComputedFields: never
         Insert: {
           alerts_enabled?: boolean | null
           created_at?: string | null
@@ -1831,6 +1873,7 @@ export type Database = {
           profile_id: string
           starts_at: string | null
         }
+        ComputedFields: never
         Insert: {
           credits_spent: number
           department_id: number
@@ -1876,6 +1919,7 @@ export type Database = {
           reviewed_by: string | null
           status: Database["public"]["Enums"]["verification_state"] | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           evidence_urls?: string[] | null
@@ -1928,6 +1972,7 @@ export type Database = {
           profile_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           profile_id: string
@@ -2070,7 +2115,10 @@ export type Database = {
         Returns: number
       }
       start_conversation: { Args: { p_recipient: string }; Returns: string }
-      unread_conversations_count: { Args: never; Returns: number }
+      unread_conversations_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
     }
     Enums: {
       application_status:
