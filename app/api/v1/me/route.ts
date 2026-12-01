@@ -1,3 +1,5 @@
+// Eligibility rule: 5 verified project credits unlock full-time and paid jobs;
+// internships and non-paid non-full-time jobs remain open.
 import { NextResponse } from "next/server";
 import {
   getCurrentUser,
@@ -7,6 +9,8 @@ import {
 } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import { updateProfileSchema } from "@/lib/validators/profile";
+
+const REQUIRED_VERIFIED_CREDITS = 5;
 
 function success<T>(data: T, status = 200) {
   return NextResponse.json({ data, error: null }, { status });
@@ -60,7 +64,29 @@ export async function GET() {
     return failure(404, "Profile not found");
   }
 
-  return success(profile);
+  let verifiedCredits = 0;
+  try {
+    const { count, error } = await db
+      .from("project_credits")
+      .select("*", { count: "exact", head: true })
+      .eq("profile_id", user.id)
+      .eq("status", "verified");
+    if (!error) {
+      verifiedCredits = count ?? 0;
+    }
+  } catch {
+    verifiedCredits = 0;
+  }
+
+  return success({
+    ...profile,
+    eligibility: {
+      verifiedCredits,
+      requiredVerifiedCredits: REQUIRED_VERIFIED_CREDITS,
+      fullTimeUnlocked: verifiedCredits >= REQUIRED_VERIFIED_CREDITS,
+      remaining: Math.max(0, REQUIRED_VERIFIED_CREDITS - verifiedCredits),
+    },
+  });
 }
 
 export async function PATCH(request: Request) {

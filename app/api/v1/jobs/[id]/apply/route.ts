@@ -1,6 +1,10 @@
+// Eligibility rule: require 5 verified project credits for non-internship full-time
+// jobs or paid jobs. Internships and non-paid non-full-time jobs remain open.
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+
+const REQUIRED_VERIFIED_CREDITS = 5;
 
 const jobIdSchema = z.string().uuid();
 const applicationSchema = z
@@ -58,7 +62,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
     const { data: job, error: jobError } = await supabase
       .from("jobs")
-      .select("status")
+      .select("status, engagement, compensation")
       .eq("id", parsedId.data)
       .maybeSingle();
     if (jobError) {
@@ -69,6 +73,48 @@ export async function POST(request: Request, { params }: RouteContext) {
         { data: null, error: "This opportunity is not accepting applications" },
         { status: 409 },
       );
+    }
+
+    const isLockedBehindCredits =
+      job.engagement !== "internship" &&
+      (job.engagement === "full_time" || job.compensation === "paid");
+    if (isLockedBehindCredits) {
+      let verifiedCreditCount = 0;
+      try {
+        const { count, error: creditCountError } = await supabase
+          .from("project_credits")
+          .select("*", { count: "exact", head: true })
+          .eq("profile_id", user.id)
+          .eq("status", "verified");
+        if (creditCountError) {
+          return NextResponse.json(
+            { data: null, error: "Could not check eligibility" },
+            { status: 500 },
+          );
+        }
+        verifiedCreditCount = count ?? 0;
+      } catch {
+        return NextResponse.json(
+          { data: null, error: "Could not check eligibility" },
+          { status: 500 },
+        );
+      }
+
+      if (verifiedCreditCount < REQUIRED_VERIFIED_CREDITS) {
+        return NextResponse.json(
+          {
+            data: null,
+            error: {
+              message:
+                "Complete 5 verified project credits to apply for full-time jobs.",
+              code: "ELIGIBILITY_LOCKED",
+              currentCount: verifiedCreditCount,
+              requiredCount: REQUIRED_VERIFIED_CREDITS,
+            },
+          },
+          { status: 403 },
+        );
+      }
     }
 
     const {
