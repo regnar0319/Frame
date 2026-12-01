@@ -19,18 +19,28 @@ type ApplicationStatus = (typeof applicationStatuses)[number];
 type UpdateBody = {
   status?: ApplicationStatus;
   interviewAt?: string | null;
-  recruiterNote?: string | null;
+  note?: string;
 };
 type ApiResponse = {
   data: { ok: true } | null;
   error: string | null;
+};
+type ApplicationNote = Pick<
+  Database["public"]["Tables"]["application_notes"]["Row"],
+  "id" | "application_id" | "author_id" | "body" | "created_at"
+> & {
+  profiles: Pick<
+    Database["public"]["Tables"]["profiles"]["Row"],
+    "full_name"
+  > | null;
 };
 type ApplicantActionsProps = {
   jobId: string;
   applicationId: string;
   status: Database["public"]["Enums"]["application_status"] | null;
   interviewAt: string | null;
-  recruiterNote: string | null;
+  notes: ApplicationNote[];
+  currentUserId: string;
 };
 
 const statusLabels: Record<ApplicationStatus, string> = {
@@ -59,13 +69,14 @@ export default function ApplicantActions({
   applicationId,
   status,
   interviewAt,
-  recruiterNote,
+  notes,
+  currentUserId,
 }: ApplicantActionsProps) {
   const router = useRouter();
   const [interviewValue, setInterviewValue] = useState(() =>
     toLocalDateTime(interviewAt),
   );
-  const [noteValue, setNoteValue] = useState(recruiterNote ?? "");
+  const [noteValue, setNoteValue] = useState("");
   const [showInterview, setShowInterview] = useState(
     status === "interviewing",
   );
@@ -105,6 +116,36 @@ export default function ApplicantActions({
       return false;
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function deleteNote(noteId: string) {
+    setIsSaving(true);
+    setSaved(false);
+    setError(null);
+    try {
+      const response = await fetch(
+        `/api/v1/jobs/${encodeURIComponent(jobId)}/applications/${encodeURIComponent(applicationId)}?noteId=${encodeURIComponent(noteId)}`,
+        { method: "DELETE" },
+      );
+      const result: ApiResponse = await response.json();
+      if (!response.ok || result.error) {
+        setError(result.error ?? "Something went wrong");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Something went wrong");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function addNote() {
+    const note = noteValue.trim();
+    if (!note) return;
+    if (await saveChanges({ note })) {
+      setNoteValue("");
     }
   }
 
@@ -234,33 +275,79 @@ export default function ApplicantActions({
         </Button>
       )}
 
-      <div className="space-y-2">
+      <section aria-label="Internal notes" className="space-y-3">
+        <div>
+          <h3 className="text-meta font-medium text-ink">Internal notes</h3>
+          <p className="text-meta text-muted">
+            Only your studio can see these.
+          </p>
+        </div>
+        {notes.length > 0 && (
+          <ul className="space-y-2">
+            {notes.map((note) => {
+              const date = note.created_at
+                ? new Date(note.created_at)
+                : null;
+              const dateLabel =
+                date && Number.isFinite(date.getTime())
+                  ? new Intl.DateTimeFormat("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    }).format(date)
+                  : null;
+              return (
+                <li
+                  key={note.id}
+                  className="space-y-1 rounded-card border border-line bg-card p-3"
+                >
+                  <p className="whitespace-pre-wrap text-body text-ink">
+                    {note.body}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-meta text-muted">
+                    <span>{note.profiles?.full_name ?? "Studio member"}</span>
+                    {dateLabel && <span>· {dateLabel}</span>}
+                    {note.author_id === currentUserId && (
+                      <button
+                        type="button"
+                        aria-label="Delete note"
+                        disabled={isSaving}
+                        className="underline disabled:opacity-50"
+                        onClick={() => void deleteNote(note.id)}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
         <label
-          htmlFor={`recruiter-note-${applicationId}`}
+          htmlFor={`internal-note-${applicationId}`}
           className="text-meta font-medium text-ink"
         >
-          Internal note
+          Add an internal note
         </label>
         <textarea
-          id={`recruiter-note-${applicationId}`}
+          id={`internal-note-${applicationId}`}
           value={noteValue}
           maxLength={1000}
           rows={3}
           className={fieldClassName}
+          disabled={isSaving}
           onChange={(event) => setNoteValue(event.target.value)}
         />
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          disabled={isSaving}
-          onClick={() =>
-            void saveChanges({ recruiterNote: noteValue || null })
-          }
+          disabled={isSaving || !noteValue.trim()}
+          onClick={() => void addNote()}
         >
-          Save note
+          Add note
         </Button>
-      </div>
+      </section>
 
       {error && (
         <p role="alert" className="text-meta text-ink">
