@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import CheckoutDialog from "@/components/features/CheckoutDialog";
 import WalletBalance from "@/components/features/WalletBalance";
 import { Card } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/queries";
@@ -31,36 +30,21 @@ export default async function WalletPage() {
     redirect("/login");
   }
 
-  const [walletResult, packsResult, productsResult, transactionsResult] =
-    await Promise.all([
-      db
-        .from("wallets")
-        .select("balance")
-        .eq("profile_id", user.id)
-        .maybeSingle(),
-      db
-        .from("credit_packs")
-        .select("id, credits, price_paise, tagline")
-        .eq("is_active", true)
-        .order("credits", { ascending: true }),
-      db
-        .from("credit_products")
-        .select("code, cost, description")
-        .eq("is_active", true),
-      db
-        .from("credit_transactions")
-        .select("id, amount, type, reason, reference_id, balance_after, created_at")
-        .eq("profile_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(10),
-    ]);
+  const [walletResult, transactionsResult] = await Promise.all([
+    db
+      .from("wallets")
+      .select("balance")
+      .eq("profile_id", user.id)
+      .maybeSingle(),
+    db
+      .from("credit_transactions")
+      .select("id, amount, type, reason, reference_id, balance_after, created_at")
+      .eq("profile_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(10),
+  ]);
 
-  if (
-    walletResult.error ||
-    packsResult.error ||
-    productsResult.error ||
-    transactionsResult.error
-  ) {
+  if (walletResult.error || transactionsResult.error) {
     return (
       <main className="min-h-screen bg-canvas p-6">
         <p className="text-body text-muted" role="alert">
@@ -163,19 +147,7 @@ export default async function WalletPage() {
           </p>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <WalletBalance balance={walletResult.data?.balance ?? 0} />
-          <CheckoutDialog products={productsResult.data ?? []} />
-        </div>
-
-        <section className="space-y-4" id="top-up">
-          <div>
-            <h2 className="text-title font-semibold text-ink">
-              Top up your credits
-            </h2>
-          </div>
-          <CheckoutDialog packs={packsResult.data ?? []} />
-        </section>
+        <WalletBalance balance={walletResult.data?.balance ?? 0} />
 
         <Card className="gap-4 p-6">
           <h2 className="text-title font-semibold text-ink">Recent activity</h2>
