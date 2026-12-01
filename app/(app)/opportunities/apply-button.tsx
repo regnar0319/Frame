@@ -80,6 +80,7 @@ export default function ApplyButton({
           type="button"
           disabled={!canApply || isLoading}
           onClick={() => updateApplication("POST")}
+          className="bg-accent text-accent-foreground hover:bg-accent/90 focus-visible:ring-accent"
         >
           {isLoading ? "Applying…" : "Apply with your profile →"}
         </Button>

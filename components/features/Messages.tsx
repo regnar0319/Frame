@@ -518,7 +518,7 @@ export default function Messages() {
                             {conversation.unread && (
                               <span
                                 aria-label="Unread"
-                                className="size-2 shrink-0 rounded-full bg-ink"
+                                className="size-2 shrink-0 rounded-full bg-accent"
                               />
                             )}
                           </span>
@@ -584,7 +584,7 @@ export default function Messages() {
                     <p className="text-body text-muted">Loading messages…</p>
                   ) : messages.length === 0 ? (
                     <p className="text-body text-muted">
-                      Select a conversation
+                      No messages yet. Say hello.
                     </p>
                   ) : (
                     messages.map((message) => {
@@ -601,7 +601,7 @@ export default function Messages() {
                           >
                             <p
                               className={`inline-block whitespace-pre-wrap break-words rounded-card px-4 py-2 text-body ${
-                                mine ? "bg-ink text-card" : "bg-pill text-ink"
+                                mine ? "bg-accent text-accent-foreground" : "bg-pill text-ink"
                               }`}
                             >
                               {message.body ?? ""}
@@ -632,6 +632,7 @@ export default function Messages() {
                   <Button
                     disabled={!draft.trim() || sending || threadLoading}
                     type="submit"
+                    className="bg-accent text-accent-foreground hover:bg-accent/90 focus-visible:ring-accent"
                   >
                     {sending ? "Sending…" : "Send"}
                   </Button>

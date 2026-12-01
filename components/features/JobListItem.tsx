@@ -41,20 +41,20 @@ export default function JobListItem({
       <Card
         className={`gap-2 p-4 transition-colors ${
           selected
-            ? "border-ink bg-ink text-card"
-            : "border-line bg-card text-ink hover:border-ink"
+            ? "border-accent bg-accent text-accent-foreground"
+            : "border-line bg-card text-ink hover:border-accent"
         }`}
       >
         <h2
           className={`text-title font-semibold ${
-            selected ? "text-card" : "text-ink"
+            selected ? "text-accent-foreground" : "text-ink"
           }`}
         >
           {job.title}
         </h2>
         <p
           className={`flex items-center gap-1 text-body ${
-            selected ? "text-card" : "text-ink"
+            selected ? "text-accent-foreground" : "text-ink"
           }`}
         >
           <span>{job.organization?.name}</span>
@@ -67,11 +67,11 @@ export default function JobListItem({
           )}
         </p>
         {location && (
-          <p className={`text-meta ${selected ? "text-card" : "text-muted"}`}>
+          <p className={`text-meta ${selected ? "text-accent-foreground/90" : "text-muted"}`}>
             {location}
           </p>
         )}
-        <p className={`text-meta ${selected ? "text-card" : "text-ink"}`}>
+        <p className={`text-meta ${selected ? "text-accent-foreground/90" : "text-ink"}`}>
           {formatPay(job)}
         </p>
       </Card>

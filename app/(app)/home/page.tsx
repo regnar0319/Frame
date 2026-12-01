@@ -377,7 +377,7 @@ export default async function HomePage(props: {
   let profile = null;
   let completeness = 80;
   let nextActionLabel = "Add project credits →";
-  let nextActionHref = "/settings";
+  let nextActionHref: string | null = null;
   let suggestions: Array<{
     id: string;
     full_name: string;
@@ -404,7 +404,7 @@ export default async function HomePage(props: {
 
     profile = profileRes.data;
     completeness = Math.min(100, Math.max(0, profile?.profile_completeness ?? 80));
-    nextActionHref = profile?.username ? `/${profile.username}` : "/settings";
+    nextActionHref = profile?.username ? `/${profile.username}` : null;
     nextActionLabel =
       (profile?.project_credits_count ?? 0) === 0
         ? "Add project credits →"
@@ -460,7 +460,7 @@ export default async function HomePage(props: {
 
         <Button
           asChild
-          className="h-8 w-fit rounded-control bg-ink px-3.5 text-[12px] font-medium text-card hover:bg-ink/90"
+          className="h-8 w-fit rounded-control bg-accent px-3.5 text-[12px] font-medium text-accent-foreground hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent"
         >
           <a href="#composer-input">
             <Plus className="mr-1 size-3.5" />
@@ -484,7 +484,7 @@ export default async function HomePage(props: {
                 "relative pb-2.5 text-[13px] outline-none transition-colors whitespace-nowrap",
                 "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5",
                 active
-                  ? "font-semibold text-ink after:bg-ink"
+                  ? "font-semibold text-ink after:bg-accent"
                   : "font-normal text-muted hover:text-ink after:bg-transparent",
               )}
             >
@@ -537,17 +537,19 @@ export default async function HomePage(props: {
               className="h-1.5 w-full overflow-hidden rounded-pill bg-pill"
             >
               <div
-                className="h-full rounded-pill bg-ink transition-all duration-300"
+                className="h-full rounded-pill bg-accent transition-all duration-300"
                 style={{ width: `${completeness}%` }}
               />
             </div>
 
-            <Link
-              href={nextActionHref}
-              className="mt-1 flex w-full items-center justify-center rounded-control border border-line bg-card py-2 px-3 text-[12px] font-medium text-ink transition-colors hover:bg-pill"
-            >
-              {nextActionLabel}
-            </Link>
+            {nextActionHref && (
+              <Link
+                href={nextActionHref}
+                className="mt-1 flex w-full items-center justify-center rounded-control border border-line bg-card py-2 px-3 text-[12px] font-medium text-ink transition-colors hover:bg-pill"
+              >
+                {nextActionLabel}
+              </Link>
+            )}
           </section>
 
           {/* CARD 2: People Worth Knowing */}
@@ -606,17 +608,17 @@ export default async function HomePage(props: {
           {/* CARD 3: Open Collaboration Promo */}
           <section
             aria-labelledby="collaboration-title"
-            className="flex flex-col gap-2.5 rounded-card border border-ink bg-ink p-4 text-card"
+            className="flex flex-col gap-2.5 rounded-card border border-line bg-feature-gradient p-4 text-accent-foreground"
           >
-            <span className="text-[9px] uppercase tracking-[0.14em] text-card/60 font-semibold">
+            <span className="text-[9px] uppercase tracking-[0.14em] text-accent-foreground/70 font-semibold">
               OPEN COLLABORATION
             </span>
 
             <div className="flex flex-col gap-1">
-              <h2 id="collaboration-title" className="text-[16px] font-semibold text-card">
+              <h2 id="collaboration-title" className="text-[16px] font-semibold text-accent-foreground">
                 Stories from the coast
               </h2>
-              <p className="text-[12px] leading-relaxed text-card/80">
+              <p className="text-[12px] leading-relaxed text-accent-foreground/70">
                 A short film seeking an editor, costume designer and location sound recordist.
               </p>
             </div>
@@ -624,7 +626,7 @@ export default async function HomePage(props: {
             <div className="pt-1.5">
               <Link
                 href="/projects"
-                className="inline-flex items-center rounded-control bg-card px-3.5 py-1.5 text-[12px] font-medium text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-card"
+                className="inline-flex items-center rounded-control bg-card px-3.5 py-1.5 text-[12px] font-medium text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 Explore project ↗
               </Link>

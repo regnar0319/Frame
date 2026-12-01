@@ -113,7 +113,10 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
                   startDate: p.start_date,
                   status: p.status,
                   commitments: p.commitments ?? [],
+                  ownerId: p.owner_id,
                 }}
+                isOwner={Boolean(user && p.owner_id === user.id)}
+                isSignedIn={Boolean(user)}
               />
             ))}
           </div>
@@ -410,9 +413,11 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
                 startDate: featuredProject.start_date,
                 status: featuredProject.status,
                 commitments: featuredProject.commitments ?? [],
+                ownerId: featuredProject.owner_id,
                 openPositionsCount: openGroups.reduce((acc, g) => acc + g.openCount, 0),
               }}
               isOwner={isFeaturedOwner}
+              isSignedIn={Boolean(user)}
             />
           </section>
 
@@ -513,7 +518,10 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
                       startDate: proj.start_date,
                       status: proj.status,
                       commitments: proj.commitments ?? [],
+                      ownerId: proj.owner_id,
                     }}
+                    isOwner={Boolean(user && proj.owner_id === user.id)}
+                    isSignedIn={Boolean(user)}
                   />
                 ))}
               </div>

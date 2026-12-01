@@ -326,8 +326,8 @@ export default async function RecruiterJobPage({
               key={tab.label}
               href={tabHref(job.id, tab.value)}
               aria-current={isSelected ? "page" : undefined}
-              className={`rounded-pill px-3 py-1.5 text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
-                isSelected ? "bg-ink text-card" : "bg-pill text-ink"
+              className={`rounded-pill px-3 py-1.5 text-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+                isSelected ? "bg-accent text-accent-foreground" : "bg-pill text-ink"
               }`}
             >
               {tab.label} <span>({count})</span>

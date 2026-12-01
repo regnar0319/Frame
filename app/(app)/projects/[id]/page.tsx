@@ -1,31 +1,13 @@
-import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Calendar,
-  MapPin,
-  Sparkles,
-  Users,
-  Award,
-  Layers,
-  Check,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import {
   ProjectCard,
   type ProjectCardData,
-  COMMITMENT_LABELS,
-  PROJECT_TYPE_LABELS,
-  COMPENSATION_LABELS,
-  PROJECT_STATUS_LABELS,
-  formatStartMonth,
 } from "@/components/features/ProjectCard";
 import { PositionCard } from "@/components/features/PositionCard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { formatLocation, uuidSchema } from "@/app/api/v1/projects/_lib/helpers";
 
 interface ProjectDetailPageProps {
@@ -55,7 +37,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
   } = await supabase.auth.getUser();
 
   // 1. Fetch project data
-  const { data: projectRow, error: projectError } = await supabase
+  const { data: projectRow } = await supabase
     .from("projects")
     .select("*")
     .eq("id", id)
@@ -164,6 +146,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               hideViewRoles={true}
               isOwner={false}
               showContact={true}
+              isSignedIn={Boolean(user)}
             />
 
             {/* Crew Section */}
@@ -411,6 +394,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
     startDate: projectRow.start_date,
     status: projectRow.status,
     commitments: projectRow.commitments,
+    ownerId: projectRow.owner_id,
     owner: ownerProfile
       ? {
           id: ownerProfile.id,
@@ -449,6 +433,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
           hideViewRoles={true}
           isOwner={isOwner}
           showContact={!isOwner}
+          isSignedIn={Boolean(user)}
         />
 
         {/* Crew Section */}

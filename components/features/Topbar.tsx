@@ -28,7 +28,7 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: "/opportunities", title: "Job opportunities" },
   { prefix: "/messages", title: "Messages" },
   { prefix: "/recruiter", title: "Recruiter dashboard" },
-  { prefix: "/wallet", title: "Credit wallet" },
+  { prefix: "/wallet", title: "Payments" },
   { prefix: "/settings", title: "Settings" },
 ];
 
@@ -133,12 +133,12 @@ export function Topbar({
             type="button"
             onClick={() => setIsDrawerOpen(true)}
             aria-label="Open navigation drawer"
-            className="flex size-8 items-center justify-center rounded-control text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden"
+            className="flex size-8 items-center justify-center rounded-control text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
           >
             <Menu className="size-5 shrink-0" />
           </button>
 
-          <span className="text-[14px] font-semibold text-ink truncate">
+          <span className="text-body font-semibold text-ink truncate">
             {title}
           </span>
         </div>
@@ -155,7 +155,7 @@ export function Topbar({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search people, skills, projects and opportunities"
             aria-label="Search people, skills, projects and opportunities"
-            className="h-8 w-full rounded-control border-none bg-canvas pl-8.5 pr-3 text-[12px] text-ink outline-none placeholder:text-[12px] placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
+            className="h-8 w-full rounded-control border border-line bg-pill pl-8.5 pr-3 text-meta text-ink outline-none placeholder:text-meta placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent"
           />
         </div>
 
@@ -166,7 +166,7 @@ export function Topbar({
             type="button"
             onClick={() => setIsMobileSearchOpen((prev) => !prev)}
             aria-label={isMobileSearchOpen ? "Close search bar" : "Open search bar"}
-            className="flex size-7 items-center justify-center rounded-control text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden"
+            className="flex size-7 items-center justify-center rounded-control text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
           >
             {isMobileSearchOpen ? (
               <X className="size-4 shrink-0 text-ink" />
@@ -184,7 +184,7 @@ export function Topbar({
                 theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
               }
               aria-pressed={theme === "dark"}
-              className="flex size-7 items-center justify-center rounded-control border border-line text-muted transition-colors hover:bg-pill hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="flex size-7 items-center justify-center rounded-control border border-line text-muted transition-colors hover:bg-pill hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               {theme === "dark" ? (
                 <Sun className="size-3.5 shrink-0" aria-hidden="true" />
@@ -204,18 +204,23 @@ export function Topbar({
             type="button"
             onClick={() => setLanguage((prev) => (prev === "EN" ? "HI" : "EN"))}
             aria-label={`Region and language: India / ${language}. Toggle language`}
-            className="rounded-control text-[10.5px] text-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ink"
+            className="rounded-control text-meta text-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
           >
             INDIA / <span className="font-semibold text-ink">{language}</span>
           </button>
 
-          {/* Notifications • plain text button */}
+          {/* Notifications • plain text button (no route) */}
           <button
             type="button"
             aria-label={hasUnreadNotifications ? "Notifications (unread)" : "Notifications"}
-            className="rounded-control text-[12px] font-medium text-ink outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ink"
+            className="inline-flex items-center gap-1 rounded-control text-meta font-medium text-ink outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-accent"
           >
-            Notifications {hasUnreadNotifications ? "•" : ""}
+            <span>Notifications</span>
+            {hasUnreadNotifications && (
+              <span className="text-accent" aria-hidden="true">
+                •
+              </span>
+            )}
           </button>
         </div>
       </div>
@@ -235,7 +240,7 @@ export function Topbar({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search people, skills, projects and opportunities"
               aria-label="Search people, skills, projects and opportunities"
-              className="h-8 w-full rounded-control border-none bg-canvas pl-8.5 pr-3 text-[12px] text-ink outline-none placeholder:text-[12px] placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-8 w-full rounded-control border border-line bg-pill pl-8.5 pr-3 text-meta text-ink outline-none placeholder:text-meta placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent"
             />
           </div>
         </div>

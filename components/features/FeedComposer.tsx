@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Clapperboard, FileText, Image as ImageIcon, Plus } from "lucide-react";
+import { Image as ImageIcon, Plus } from "lucide-react";
 import { z } from "zod";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -392,7 +392,7 @@ export function FeedComposer({
               <Button
                 type="submit"
                 disabled={submitting || !body.trim()}
-                className="bg-ink text-card font-medium"
+                className="bg-accent text-accent-foreground font-medium hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {submitting ? "Posting…" : "Post"}
               </Button>
@@ -412,16 +412,20 @@ export function FeedList({
   initialPosts,
   initialNextCursor,
 }: FeedListProps) {
+  const [prevInitialPosts, setPrevInitialPosts] = React.useState(initialPosts);
+  const [prevInitialNextCursor, setPrevInitialNextCursor] = React.useState(initialNextCursor);
   const [posts, setPosts] = React.useState<FeedPost[]>(initialPosts);
   const [nextCursor, setNextCursor] = React.useState<string | null>(initialNextCursor);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
+  if (prevInitialPosts !== initialPosts || prevInitialNextCursor !== initialNextCursor) {
+    setPrevInitialPosts(initialPosts);
+    setPrevInitialNextCursor(initialNextCursor);
     setPosts(initialPosts);
     setNextCursor(initialNextCursor);
     setError(null);
-  }, [initialPosts, initialNextCursor]);
+  }
 
   function handlePostCreated(newPost: FeedPost) {
     setPosts((prev) => [newPost, ...prev]);

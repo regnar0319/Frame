@@ -78,7 +78,13 @@ function availableFromLabel(availableFrom: string) {
   }).format(date)}`;
 }
 
-function TalentMatchCard({ talent }: { talent: MatchedTalent }) {
+function TalentMatchCard({
+  talent,
+  currentUserId,
+}: {
+  talent: MatchedTalent;
+  currentUserId: string;
+}) {
   const { match, profile } = talent;
   const availabilityLabel =
     match.availability === "available"
@@ -129,9 +135,14 @@ function TalentMatchCard({ talent }: { talent: MatchedTalent }) {
         <Button asChild variant="secondary" className="min-w-0 flex-1">
           <Link href={`/${profile.username}`}>View profile →</Link>
         </Button>
-        <Button type="button" className="flex-1">
-          Message
-        </Button>
+        {match.profile_id !== currentUserId && (
+          <Button
+            asChild
+            className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90 focus-visible:ring-accent"
+          >
+            <Link href={`/messages?to=${match.profile_id}`}>Message</Link>
+          </Button>
+        )}
       </div>
     </article>
   );
@@ -179,7 +190,17 @@ export default async function RecruiterPage({ searchParams }: PageProps) {
           <p className="text-body text-muted">
             Create your studio to post opportunities and review applicants.
           </p>
-          <Button type="button">Create your studio</Button>
+          <div className="flex flex-col items-center gap-1.5">
+            <Button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="bg-accent text-accent-foreground hover:bg-accent/90 focus-visible:ring-accent"
+            >
+              Create your studio
+            </Button>
+            <p className="text-meta text-muted">Coming soon</p>
+          </div>
         </Card>
       </main>
     );
@@ -262,7 +283,10 @@ export default async function RecruiterPage({ searchParams }: PageProps) {
             {greeting}, {organization.name}. Here&apos;s your production pulse.
           </p>
         </div>
-        <Button asChild>
+        <Button
+          asChild
+          className="bg-accent text-accent-foreground hover:bg-accent/90 focus-visible:ring-accent"
+        >
           <Link href="/opportunities/new">+ Post an opportunity</Link>
         </Button>
       </header>
@@ -311,6 +335,7 @@ export default async function RecruiterPage({ searchParams }: PageProps) {
               <TalentMatchCard
                 key={talent.match.profile_id}
                 talent={talent}
+                currentUserId={user.id}
               />
             ))}
           </div>
