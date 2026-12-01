@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck, ShieldCheck } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ type ProfileHeaderProps = {
   profile: Row<"profiles">;
   isOwner: boolean;
   featuredDepartment?: string | null;
+  verifiedCreditsCount?: number;
 };
 
 const languageNames: Record<string, string> = {
@@ -71,6 +72,7 @@ export default function ProfileHeader({
   profile,
   isOwner,
   featuredDepartment,
+  verifiedCreditsCount,
 }: ProfileHeaderProps) {
   const city = profile.city?.trim();
   const country = profile.country?.trim();
@@ -89,6 +91,19 @@ export default function ProfileHeader({
         } of experience`;
   const meta = [location, languages, experience].filter(Boolean).join(" · ");
   const availabilityLabel = getAvailabilityLabel(profile);
+  const showVerifiedCreditsBadge =
+    typeof verifiedCreditsCount === "number" &&
+    Number.isFinite(verifiedCreditsCount) &&
+    verifiedCreditsCount > 0;
+  const verifiedCreditsLabel =
+    verifiedCreditsCount === 1
+      ? "Verified credit · 1"
+      : showVerifiedCreditsBadge
+        ? `Verified credits · ${verifiedCreditsCount}`
+        : "";
+  const verifiedCreditsTitle = showVerifiedCreditsBadge
+    ? `${verifiedCreditsCount} project credits confirmed with proof`
+    : "";
 
   return (
     <section className="overflow-hidden rounded-card border border-line bg-card">
@@ -145,8 +160,22 @@ export default function ProfileHeader({
               </p>
             )}
             {meta && <p className="mt-2 text-meta text-muted">{meta}</p>}
-            {availabilityLabel && (
-              <Badge className="mt-3">{availabilityLabel}</Badge>
+            {(availabilityLabel || showVerifiedCreditsBadge) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {availabilityLabel && (
+                  <Badge className="mt-3">{availabilityLabel}</Badge>
+                )}
+                {showVerifiedCreditsBadge && (
+                  <Badge
+                    aria-label={verifiedCreditsTitle}
+                    className="mt-3 rounded-pill bg-pill text-meta text-ink"
+                    title={verifiedCreditsTitle}
+                  >
+                    <ShieldCheck aria-hidden="true" />
+                    {verifiedCreditsLabel}
+                  </Badge>
+                )}
+              </div>
             )}
           </div>
 
