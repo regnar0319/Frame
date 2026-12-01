@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { Menu, Search, X } from "lucide-react";
+import { Menu, Moon, Search, Sun, X } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -10,7 +10,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { SidebarContent } from "@/components/features/Sidebar";
-import { cn } from "@/lib/utils";
 import type { Database } from "@/types/database";
 
 interface TopbarProps {
@@ -29,7 +28,7 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: "/opportunities", title: "Job opportunities" },
   { prefix: "/messages", title: "Messages" },
   { prefix: "/recruiter", title: "Recruiter dashboard" },
-  { prefix: "/wallet", title: "Credit wallet" },
+  { prefix: "/wallet", title: "Payments" },
   { prefix: "/settings", title: "Settings" },
 ];
 
@@ -47,6 +46,21 @@ function getRouteTitle(pathname: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const THEME_EVENT = "crewline-theme";
+
+function subscribeTheme(callback: () => void) {
+  window.addEventListener(THEME_EVENT, callback);
+  return () => window.removeEventListener(THEME_EVENT, callback);
+}
+
+function getThemeSnapshot(): "light" | "dark" {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+function getThemeServerSnapshot(): null {
+  return null;
+}
+
 export function Topbar({
   hasUnreadNotifications = true,
   name = "Crewline Member",
@@ -54,16 +68,59 @@ export function Topbar({
   avatar = null,
 }: TopbarProps) {
   const pathname = usePathname();
+  const [prevPathname, setPrevPathname] = React.useState(pathname);
   const [query, setQuery] = React.useState("");
   const [language, setLanguage] = React.useState<"EN" | "HI">("EN");
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = React.useState(false);
 
-  // Close the drawer and mobile search bar on route change
-  React.useEffect(() => {
+  // Close the drawer and mobile search bar on route change without an effect
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
     setIsDrawerOpen(false);
     setIsMobileSearchOpen(false);
-  }, [pathname]);
+  }
+
+  const theme = React.useSyncExternalStore(
+    subscribeTheme,
+    getThemeSnapshot,
+    getThemeServerSnapshot,
+  );
+
+  // Known limitation: without a pre-hydration inline script in app/layout.tsx
+  // (protected in this sprint), returning dark-mode users may see a brief light flash on load.
+  React.useEffect(() => {
+    let initial: "light" | "dark" = "light";
+    try {
+      const saved = window.localStorage.getItem("crewline-theme");
+      if (saved === "dark" || saved === "light") {
+        initial = saved;
+      } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        initial = "dark";
+      }
+    } catch {
+      if (
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-color-scheme: dark)").matches
+      ) {
+        initial = "dark";
+      }
+    }
+
+    document.documentElement.classList.toggle("dark", initial === "dark");
+    window.dispatchEvent(new Event(THEME_EVENT));
+  }, []);
+
+  function handleToggleTheme() {
+    const next: "light" | "dark" = theme === "dark" ? "light" : "dark";
+    document.documentElement.classList.toggle("dark", next === "dark");
+    try {
+      window.localStorage.setItem("crewline-theme", next);
+    } catch {
+      // Ignore storage errors (e.g. private browsing or quota exceeded)
+    }
+    window.dispatchEvent(new Event(THEME_EVENT));
+  }
 
   const title = getRouteTitle(pathname);
 
@@ -76,12 +133,12 @@ export function Topbar({
             type="button"
             onClick={() => setIsDrawerOpen(true)}
             aria-label="Open navigation drawer"
-            className="flex size-8 items-center justify-center rounded-control text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden"
+            className="flex size-8 items-center justify-center rounded-control text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
           >
             <Menu className="size-5 shrink-0" />
           </button>
 
-          <span className="text-[14px] font-semibold text-ink truncate">
+          <span className="text-body font-semibold text-ink truncate">
             {title}
           </span>
         </div>
@@ -98,18 +155,18 @@ export function Topbar({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search people, skills, projects and opportunities"
             aria-label="Search people, skills, projects and opportunities"
-            className="h-8 w-full rounded-control border-none bg-canvas pl-8.5 pr-3 text-[12px] text-ink outline-none placeholder:text-[12px] placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
+            className="h-8 w-full rounded-control border border-line bg-pill pl-8.5 pr-3 text-meta text-ink outline-none placeholder:text-meta placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent"
           />
         </div>
 
-        {/* Right: INDIA / EN and Notifications • (plain text buttons) */}
-        <div className="flex shrink-0 items-center gap-4 sm:gap-6">
+        {/* Right: Theme toggle, INDIA / EN and Notifications • */}
+        <div className="flex shrink-0 items-center gap-3 sm:gap-5">
           {/* Mobile search toggle icon */}
           <button
             type="button"
             onClick={() => setIsMobileSearchOpen((prev) => !prev)}
             aria-label={isMobileSearchOpen ? "Close search bar" : "Open search bar"}
-            className="flex size-7 items-center justify-center rounded-control text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden"
+            className="flex size-7 items-center justify-center rounded-control text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
           >
             {isMobileSearchOpen ? (
               <X className="size-4 shrink-0 text-ink" />
@@ -118,23 +175,52 @@ export function Topbar({
             )}
           </button>
 
+          {/* Dark / Light theme toggle */}
+          {theme !== null ? (
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={
+                theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+              }
+              aria-pressed={theme === "dark"}
+              className="flex size-7 items-center justify-center rounded-control border border-line text-muted transition-colors hover:bg-pill hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {theme === "dark" ? (
+                <Sun className="size-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Moon className="size-3.5 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="flex size-7 items-center justify-center rounded-control border border-line text-muted"
+            />
+          )}
+
           {/* INDIA / EN plain text button */}
           <button
             type="button"
             onClick={() => setLanguage((prev) => (prev === "EN" ? "HI" : "EN"))}
             aria-label={`Region and language: India / ${language}. Toggle language`}
-            className="rounded-control text-[10.5px] text-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ink"
+            className="rounded-control text-meta text-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
           >
             INDIA / <span className="font-semibold text-ink">{language}</span>
           </button>
 
-          {/* Notifications • plain text button */}
+          {/* Notifications • plain text button (no route) */}
           <button
             type="button"
             aria-label={hasUnreadNotifications ? "Notifications (unread)" : "Notifications"}
-            className="rounded-control text-[12px] font-medium text-ink outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ink"
+            className="inline-flex items-center gap-1 rounded-control text-meta font-medium text-ink outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-accent"
           >
-            Notifications {hasUnreadNotifications ? "•" : ""}
+            <span>Notifications</span>
+            {hasUnreadNotifications && (
+              <span className="text-accent" aria-hidden="true">
+                •
+              </span>
+            )}
           </button>
         </div>
       </div>
@@ -154,7 +240,7 @@ export function Topbar({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search people, skills, projects and opportunities"
               aria-label="Search people, skills, projects and opportunities"
-              className="h-8 w-full rounded-control border-none bg-canvas pl-8.5 pr-3 text-[12px] text-ink outline-none placeholder:text-[12px] placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-8 w-full rounded-control border border-line bg-pill pl-8.5 pr-3 text-meta text-ink outline-none placeholder:text-meta placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent"
             />
           </div>
         </div>

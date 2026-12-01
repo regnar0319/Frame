@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { cursorQuerySchema } from "@/lib/validators";
 import type { FeedPost } from "@/components/features/PostCard";
 import type { Database } from "@/types/database";
 

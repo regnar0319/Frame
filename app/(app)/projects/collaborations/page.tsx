@@ -1,12 +1,8 @@
-import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   Plus,
   ArrowRight,
-  Clock,
   CheckCircle2,
-  AlertCircle,
   FileText,
   Users,
   Briefcase,
@@ -16,12 +12,9 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { ProjectTabs } from "@/components/features/ProjectTabs";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   PROJECT_TYPE_LABELS,
   PROJECT_STATUS_LABELS,
-  COMPENSATION_LABELS,
-  formatStartMonth,
 } from "@/components/features/ProjectCard";
 import { formatLocation } from "@/app/api/v1/projects/_lib/helpers";
 

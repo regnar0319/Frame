@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, MapPin, Calendar, Banknote, ShieldAlert } from "lucide-react";
+import { ArrowRight, Check, MapPin, Calendar, Banknote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -70,6 +70,7 @@ export interface ProjectCardData {
   start_date?: string | null;
   status?: Database["public"]["Enums"]["project_status"] | null;
   commitments?: string[] | null;
+  ownerId?: string | null;
   owner?: {
     id?: string;
     name?: string;
@@ -85,6 +86,7 @@ export interface ProjectCardProps {
   hideViewRoles?: boolean;
   showContact?: boolean;
   isOwner?: boolean;
+  isSignedIn?: boolean;
   className?: string;
 }
 
@@ -94,11 +96,10 @@ export function ProjectCard({
   hideViewRoles = false,
   showContact = true,
   isOwner = false,
+  isSignedIn = false,
   className,
 }: ProjectCardProps) {
-  const [contactFeedback, setContactFeedback] = React.useState<string | null>(null);
-  const [contactError, setContactError] = React.useState<string | null>(null);
-  const [contacting, setContacting] = React.useState(false);
+  const ownerId = project.ownerId ?? project.owner?.id ?? null;
 
   const coverSrc =
     project.coverUrl ||
@@ -128,39 +129,6 @@ export function ProjectCard({
   const commitmentsList = (project.commitments ?? []).filter((c) =>
     Boolean(COMMITMENT_LABELS[c]),
   );
-
-  async function handleContactProducer() {
-    if (contacting) return;
-    setContacting(true);
-    setContactError(null);
-    setContactFeedback(null);
-
-    try {
-      const res = await fetch(`/api/v1/projects/${project.id}/contact`, {
-        method: "POST",
-      });
-      const json = (await res.json().catch(() => null)) as {
-        data: unknown;
-        error: string | null;
-      } | null;
-
-      if (res.status === 501) {
-        // Direct messaging policies pending in schema
-        setContactError(
-          json?.error ||
-            "Direct messaging is not yet supported: conversation creation policies are pending in the database schema.",
-        );
-      } else if (!res.ok) {
-        setContactError(json?.error || "Could not contact producer. Please sign in.");
-      } else {
-        setContactFeedback("Conversation opened with producer.");
-      }
-    } catch {
-      setContactError("Could not reach messaging service.");
-    } finally {
-      setContacting(false);
-    }
-  }
 
   return (
     <article
@@ -252,20 +220,6 @@ export function ProjectCard({
         </div>
       )}
 
-      {/* Inline Feedback / Errors for Producer Contact */}
-      {contactError && (
-        <div className="flex items-start gap-2 rounded-control border border-line bg-canvas p-3 text-[12px] text-muted">
-          <ShieldAlert className="size-4 shrink-0 text-ink mt-0.5" aria-hidden="true" />
-          <span>{contactError}</span>
-        </div>
-      )}
-
-      {contactFeedback && (
-        <div className="rounded-control border border-line bg-canvas p-3 text-[12px] text-ink font-medium">
-          {contactFeedback}
-        </div>
-      )}
-
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-3 pt-2">
         {!hideViewRoles && (
@@ -277,16 +231,11 @@ export function ProjectCard({
           </Button>
         )}
 
-        {showContact && !isOwner && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleContactProducer}
-            disabled={contacting}
-            className="h-9 px-4 text-[12px]"
-          >
-            {contacting ? "Contacting..." : "Contact producer"}
+        {showContact && !isOwner && (!isSignedIn || ownerId) && (
+          <Button asChild variant="secondary" size="sm" className="h-9 px-4 text-[12px]">
+            <Link href={isSignedIn ? `/messages?to=${ownerId}` : "/login"}>
+              Contact producer
+            </Link>
           </Button>
         )}
       </div>

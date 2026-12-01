@@ -49,6 +49,12 @@ export type PositionCardProps =
     };
 
 export function PositionCard(props: PositionCardProps) {
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [message, setMessage] = React.useState("");
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [localApplied, setLocalApplied] = React.useState(false);
+
   if (props.kind === "confirmed") {
     const { departmentName, title, profile, className } = props;
     const profileHref = profile.username ? `/${profile.username}` : undefined;
@@ -117,12 +123,6 @@ export function PositionCard(props: PositionCardProps) {
     onApplySuccess,
     className,
   } = props;
-
-  const [dialogOpen, setDialogOpen] = React.useState(false);
-  const [message, setMessage] = React.useState("");
-  const [submitting, setSubmitting] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [localApplied, setLocalApplied] = React.useState(false);
 
   // Group is treated as applied if any ID in openPositionIds exists in viewerAppliedPositionIds
   const alreadyApplied =
