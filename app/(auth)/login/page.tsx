@@ -14,7 +14,12 @@ const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "";
 
 function getSafeNextPath() {
   const next = new URLSearchParams(window.location.search).get("next");
-  if (!next || !next.startsWith("/") || next.startsWith("//")) {
+  if (
+    !next ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.startsWith("/\\")
+  ) {
     return "/home";
   }
 

@@ -20,6 +20,19 @@ function failure(status: number, message: string) {
   return NextResponse.json({ data: null, error: { message } }, { status });
 }
 
+function updateFailure(error: { code: string }) {
+  if (error.code === "23505") {
+    return failure(409, "That username is already taken");
+  }
+  if (error.code === "42501") {
+    return failure(403, "You do not have permission to update this profile");
+  }
+  if (error.code === "PGRST116") {
+    return failure(404, "Profile not found");
+  }
+  return failure(500, "Could not update profile");
+}
+
 export async function GET() {
   const db = await createClient();
   let user;
@@ -172,7 +185,7 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error) {
-      return failure(500, "Could not update profile");
+      return updateFailure(error);
     }
 
     return success(data);
