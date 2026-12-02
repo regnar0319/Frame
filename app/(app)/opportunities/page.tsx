@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import JobDetail, {
   type JobWithRelations,
 } from "@/components/features/JobDetail";
+import { JobEligibilityProvider } from "./apply-button";
 import JobListItem from "@/components/features/JobListItem";
 import OpportunitiesFilters, {
   type OpportunityFilters,
@@ -314,11 +315,33 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   }
 
   let initialApplied = false;
+  let verifiedCredits = 0;
+  let isLockedBehindCredits = false;
   if (selectedJob && !useMock) {
     const {
       data: { user },
     } = await db.auth.getUser();
     if (user) {
+      isLockedBehindCredits =
+        selectedJob.engagement === "full_time" ||
+        ((selectedJob.engagement === "contract" ||
+          selectedJob.engagement === "freelance") &&
+          selectedJob.compensation === "paid");
+      if (isLockedBehindCredits) {
+        try {
+          const { count, error } = await db
+            .from("project_credits")
+            .select("*", { count: "exact", head: true })
+            .eq("profile_id", user.id)
+            .eq("status", "verified");
+          if (!error) {
+            verifiedCredits = count ?? 0;
+          }
+        } catch {
+          verifiedCredits = 0;
+        }
+      }
+
       const { data: application, error } = await db
         .from("job_applications")
         .select("id, status")
@@ -426,16 +449,21 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
 
         <section aria-label="Selected opportunity">
           {selectedJob ? (
-            <JobDetail
-              job={selectedJob}
-              initialApplied={initialApplied}
-              isMock={useMock}
-              orgRating={
-                selectedJob.organization_id
-                  ? (orgRatingsMap.get(selectedJob.organization_id) ?? null)
-                  : null
-              }
-            />
+            <JobEligibilityProvider
+              isLocked={isLockedBehindCredits}
+              verifiedCredits={verifiedCredits}
+            >
+              <JobDetail
+                job={selectedJob}
+                initialApplied={initialApplied}
+                isMock={useMock}
+                orgRating={
+                  selectedJob.organization_id
+                    ? (orgRatingsMap.get(selectedJob.organization_id) ?? null)
+                    : null
+                }
+              />
+            </JobEligibilityProvider>
           ) : (
             <Card className="min-h-80 items-center justify-center p-8 text-center">
               <p className="text-body text-muted">

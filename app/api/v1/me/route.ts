@@ -1,3 +1,5 @@
+// Eligibility rule: 5 verified project credits unlock full-time and paid jobs;
+// internships and non-paid non-full-time jobs remain open.
 import { NextResponse } from "next/server";
 import {
   getCurrentUser,
@@ -8,12 +10,27 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { updateProfileSchema } from "@/lib/validators/profile";
 
+const REQUIRED_VERIFIED_CREDITS = 5;
+
 function success<T>(data: T, status = 200) {
   return NextResponse.json({ data, error: null }, { status });
 }
 
 function failure(status: number, message: string) {
   return NextResponse.json({ data: null, error: { message } }, { status });
+}
+
+function updateFailure(error: { code: string }) {
+  if (error.code === "23505") {
+    return failure(409, "That username is already taken");
+  }
+  if (error.code === "42501") {
+    return failure(403, "You do not have permission to update this profile");
+  }
+  if (error.code === "PGRST116") {
+    return failure(404, "Profile not found");
+  }
+  return failure(500, "Could not update profile");
 }
 
 export async function GET() {
@@ -60,7 +77,29 @@ export async function GET() {
     return failure(404, "Profile not found");
   }
 
-  return success(profile);
+  let verifiedCredits = 0;
+  try {
+    const { count, error } = await db
+      .from("project_credits")
+      .select("*", { count: "exact", head: true })
+      .eq("profile_id", user.id)
+      .eq("status", "verified");
+    if (!error) {
+      verifiedCredits = count ?? 0;
+    }
+  } catch {
+    verifiedCredits = 0;
+  }
+
+  return success({
+    ...profile,
+    eligibility: {
+      verifiedCredits,
+      requiredVerifiedCredits: REQUIRED_VERIFIED_CREDITS,
+      fullTimeUnlocked: verifiedCredits >= REQUIRED_VERIFIED_CREDITS,
+      remaining: Math.max(0, REQUIRED_VERIFIED_CREDITS - verifiedCredits),
+    },
+  });
 }
 
 export async function PATCH(request: Request) {
@@ -146,7 +185,7 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error) {
-      return failure(500, "Could not update profile");
+      return updateFailure(error);
     }
 
     return success(data);
