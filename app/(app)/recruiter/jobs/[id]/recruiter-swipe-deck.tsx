@@ -10,13 +10,14 @@ import type {
   SwipeDirection,
 } from "@/components/features/swipe/types";
 
-type MatchBucket = "discover" | "saved" | "shortlisted";
+type MatchBucket = "discover" | "saved" | "shortlisted" | "rejected";
 type ViewMode = "list" | "swipe";
 
 const matchBuckets: { value: MatchBucket; label: string }[] = [
   { value: "discover", label: "New" },
   { value: "saved", label: "Saved" },
   { value: "shortlisted", label: "Shortlisted" },
+  { value: "rejected", label: "Rejected" },
 ];
 
 interface RecruiterSwipeDeckProps {
@@ -43,16 +44,26 @@ interface MatchesResponse {
   data?: {
     role?: string;
     cards?: ApiRecruiterMatchCard[];
+    totalCount?: number;
   };
   error?: string | { message?: string };
 }
 
 type MatchCounts = Record<MatchBucket, number | null>;
+type CountFailures = Record<MatchBucket, boolean>;
 
 const emptyCounts: MatchCounts = {
   discover: null,
   saved: null,
   shortlisted: null,
+  rejected: null,
+};
+
+const noCountFailures: CountFailures = {
+  discover: false,
+  saved: false,
+  shortlisted: false,
+  rejected: false,
 };
 
 function formatAvailability(
@@ -99,16 +110,17 @@ function toSwipeItem(card: ApiRecruiterMatchCard): RecruiterSwipeItem {
   };
 }
 
-async function loadBucketCards(
+async function loadBucketMatches(
   jobId: string,
   bucket: MatchBucket,
+  limit: number,
   signal?: AbortSignal,
-): Promise<ApiRecruiterMatchCard[]> {
+): Promise<{ cards: ApiRecruiterMatchCard[]; totalCount: number }> {
   const params = new URLSearchParams({
     role: "recruiter",
     jobId,
     bucket,
-    limit: "50",
+    limit: String(limit),
   });
   const response = await fetch(`/api/v1/matches?${params.toString()}`, {
     cache: "no-store",
@@ -127,11 +139,17 @@ async function loadBucketCards(
   }
   if (
     payload?.data?.role !== "recruiter" ||
-    !Array.isArray(payload.data.cards)
+    !Array.isArray(payload.data.cards) ||
+    typeof payload.data.totalCount !== "number" ||
+    !Number.isInteger(payload.data.totalCount) ||
+    payload.data.totalCount < 0
   ) {
     throw new Error("The matches response was invalid.");
   }
-  return payload.data.cards;
+  return {
+    cards: payload.data.cards,
+    totalCount: payload.data.totalCount,
+  };
 }
 
 function getErrorMessage(error: unknown) {
@@ -147,9 +165,10 @@ export function RecruiterSwipeDeck({ jobId }: RecruiterSwipeDeckProps) {
   const [viewMode, setViewMode] = React.useState<ViewMode>("list");
   const [cards, setCards] = React.useState<ApiRecruiterMatchCard[]>([]);
   const [counts, setCounts] = React.useState<MatchCounts>(emptyCounts);
+  const [countFailures, setCountFailures] =
+    React.useState<CountFailures>(noCountFailures);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [countError, setCountError] = React.useState<string | null>(null);
   const [retryVersion, setRetryVersion] = React.useState(0);
 
   React.useEffect(() => {
@@ -157,32 +176,66 @@ export function RecruiterSwipeDeck({ jobId }: RecruiterSwipeDeckProps) {
     let active = true;
 
     async function loadBuckets() {
-      try {
-        const results = await Promise.all(
-          matchBuckets.map(async ({ value }) => ({
-            bucket: value,
-            cards: await loadBucketCards(jobId, value, controller.signal),
-          })),
-        );
-        if (!active) return;
+      const listRequest = loadBucketMatches(
+        jobId,
+        activeBucket,
+        50,
+        controller.signal,
+      )
+        .then((result) => ({ ok: true as const, result }))
+        .catch((loadError: unknown) => ({ ok: false as const, loadError }));
+      const countRequest = Promise.all(
+        matchBuckets.map(async ({ value }) => {
+          try {
+            const result = await loadBucketMatches(
+              jobId,
+              value,
+              1,
+              controller.signal,
+            );
+            return {
+              bucket: value,
+              totalCount: result.totalCount,
+              failed: false,
+            };
+          } catch {
+            return { bucket: value, totalCount: null, failed: true };
+          }
+        }),
+      );
+      const [listResult, countResults] = await Promise.all([
+        listRequest,
+        countRequest,
+      ]);
+      if (!active) return;
 
-        const nextCounts: MatchCounts = { ...emptyCounts };
-        for (const result of results) {
-          nextCounts[result.bucket] = result.cards.length;
+      setCounts((current) => {
+        const next = { ...current };
+        for (const result of countResults) {
+          next[result.bucket] = result.totalCount;
         }
-        setCounts(nextCounts);
-        setCards(
-          results.find((result) => result.bucket === activeBucket)?.cards ?? [],
-        );
-      } catch (loadError) {
-        if (active) {
-          setError(getErrorMessage(loadError));
+        if (listResult.ok) {
+          next[activeBucket] = listResult.result.totalCount;
         }
-      } finally {
-        if (active) {
-          setLoading(false);
+        return next;
+      });
+      setCountFailures((current) => {
+        const next = { ...current };
+        for (const result of countResults) {
+          next[result.bucket] = result.failed;
         }
+        if (listResult.ok) {
+          next[activeBucket] = false;
+        }
+        return next;
+      });
+      if (listResult.ok) {
+        setCards(listResult.result.cards);
+        setError(null);
+      } else {
+        setError(getErrorMessage(listResult.loadError));
       }
+      setLoading(false);
     }
 
     void loadBuckets();
@@ -193,22 +246,34 @@ export function RecruiterSwipeDeck({ jobId }: RecruiterSwipeDeckProps) {
   }, [activeBucket, jobId, retryVersion]);
 
   const refreshCounts = React.useCallback(async () => {
-    try {
-      const results = await Promise.all(
-        matchBuckets.map(async ({ value }) => ({
-          bucket: value,
-          cards: await loadBucketCards(jobId, value),
-        })),
-      );
-      const nextCounts: MatchCounts = { ...emptyCounts };
+    const results = await Promise.all(
+      matchBuckets.map(async ({ value }) => {
+        try {
+          const result = await loadBucketMatches(jobId, value, 1);
+          return {
+            bucket: value,
+            totalCount: result.totalCount,
+            failed: false,
+          };
+        } catch {
+          return { bucket: value, totalCount: null, failed: true };
+        }
+      }),
+    );
+    setCounts((current) => {
+      const next = { ...current };
       for (const result of results) {
-        nextCounts[result.bucket] = result.cards.length;
+        next[result.bucket] = result.totalCount;
       }
-      setCounts(nextCounts);
-      setCountError(null);
-    } catch (countLoadError) {
-      setCountError(getErrorMessage(countLoadError));
-    }
+      return next;
+    });
+    setCountFailures((current) => {
+      const next = { ...current };
+      for (const result of results) {
+        next[result.bucket] = result.failed;
+      }
+      return next;
+    });
   }, [jobId]);
 
   async function handleSwipe(item: SwipeDeckItem, direction: SwipeDirection) {
@@ -311,6 +376,10 @@ export function RecruiterSwipeDeck({ jobId }: RecruiterSwipeDeckProps) {
   const activeTab = matchBuckets.find(
     (tab) => tab.value === activeBucket,
   ) ?? matchBuckets[0];
+  const failedCountTabs = matchBuckets
+    .filter((tab) => countFailures[tab.value])
+    .map((tab) => tab.label)
+    .join(", ");
   const swipeItems = React.useMemo(() => cards.map(toSwipeItem), [cards]);
 
   return (
@@ -323,6 +392,7 @@ export function RecruiterSwipeDeck({ jobId }: RecruiterSwipeDeckProps) {
         >
           {matchBuckets.map((tab) => {
             const selected = activeBucket === tab.value;
+            const count = counts[tab.value];
             return (
               <button
                 key={tab.value}
@@ -334,7 +404,9 @@ export function RecruiterSwipeDeck({ jobId }: RecruiterSwipeDeckProps) {
                   if (tab.value === activeBucket) return;
                   setLoading(true);
                   setError(null);
-                  setCountError(null);
+                  if (tab.value === "rejected") {
+                    setViewMode("list");
+                  }
                   setActiveBucket(tab.value);
                 }}
                 className={`rounded-pill border border-line px-3 py-1.5 text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
@@ -343,39 +415,42 @@ export function RecruiterSwipeDeck({ jobId }: RecruiterSwipeDeckProps) {
                     : "bg-pill text-ink hover:bg-card"
                 }`}
               >
-                {tab.label} <span>({counts[tab.value] ?? "…"})</span>
+                {tab.label}
+                {count !== null && <span> ({count})</span>}
               </button>
             );
           })}
         </nav>
 
-        <div
-          aria-label="Candidate view"
-          className="inline-flex items-center gap-1 rounded-pill border border-line bg-pill p-1"
-          role="group"
-        >
-          {(["list", "swipe"] as const).map((mode) => {
-            const selected = viewMode === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setViewMode(mode)}
-                className={`rounded-pill px-3 py-1.5 text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                  selected ? "bg-ink text-card" : "text-muted hover:text-ink"
-                }`}
-              >
-                {mode === "list" ? "List" : "Swipe"}
-              </button>
-            );
-          })}
-        </div>
+        {activeBucket !== "rejected" && (
+          <div
+            aria-label="Candidate view"
+            className="inline-flex items-center gap-1 rounded-pill border border-line bg-pill p-1"
+            role="group"
+          >
+            {(["list", "swipe"] as const).map((mode) => {
+              const selected = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setViewMode(mode)}
+                  className={`rounded-pill px-3 py-1.5 text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                    selected ? "bg-ink text-card" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {mode === "list" ? "List" : "Swipe"}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {countError && (
+      {failedCountTabs && (
         <p className="text-meta text-muted" role="alert">
-          Could not refresh tab counts: {countError}
+          Could not load a count for: {failedCountTabs}.
         </p>
       )}
 
@@ -395,6 +470,7 @@ export function RecruiterSwipeDeck({ jobId }: RecruiterSwipeDeckProps) {
                 setLoading(true);
                 setError(null);
                 setRetryVersion((version) => version + 1);
+                void refreshCounts();
               }}
               className="rounded-pill bg-ink px-3 py-1.5 text-meta text-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
