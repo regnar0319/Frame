@@ -6,6 +6,7 @@ import {
   ProjectCard,
   type ProjectCardData,
 } from "@/components/features/ProjectCard";
+import ProjectPaymentsCard from "@/components/features/ProjectPaymentsCard";
 import { PositionCard } from "@/components/features/PositionCard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatLocation, uuidSchema } from "@/app/api/v1/projects/_lib/helpers";
@@ -211,6 +212,8 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                 </div>
               </div>
             </section>
+
+            <ProjectPaymentsCard projectId={id} />
 
             {/* Verified Credits Section */}
             <section className="space-y-4" aria-labelledby="credits-heading">
