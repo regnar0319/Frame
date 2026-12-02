@@ -935,6 +935,54 @@ export type Database = {
           },
         ]
       }
+      org_reviews: {
+        Row: {
+          comment: string | null
+          communication_rating: number
+          created_at: string
+          environment_rating: number
+          id: string
+          organization_id: string
+          payment_rating: number
+          reviewer_id: string
+        }
+        Insert: {
+          comment?: string | null
+          communication_rating: number
+          created_at?: string
+          environment_rating: number
+          id?: string
+          organization_id: string
+          payment_rating: number
+          reviewer_id: string
+        }
+        Update: {
+          comment?: string | null
+          communication_rating?: number
+          created_at?: string
+          environment_rating?: number
+          id?: string
+          organization_id?: string
+          payment_rating?: number
+          reviewer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_reviews_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_reviews_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organization_members: {
         Row: {
           created_at: string | null

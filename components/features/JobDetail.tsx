@@ -1,12 +1,18 @@
+import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import type { Row } from "@/lib/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RatingStars } from "@/components/features/RatingStars";
 import ApplyButton from "@/app/(app)/opportunities/apply-button";
 
 export type JobWithRelations = Row<"jobs"> & {
-  organization: Pick<Row<"organizations">, "name" | "is_verified"> | null;
+  organization:
+    | (Pick<Row<"organizations">, "name" | "is_verified"> & {
+        slug?: string | null;
+      })
+    | null;
   department: Pick<Row<"departments">, "name"> | null;
   project: Pick<Row<"projects">, "title" | "type"> | null;
 };
@@ -127,12 +133,14 @@ type JobDetailProps = {
   job: JobWithRelations;
   initialApplied: boolean;
   isMock?: boolean;
+  orgRating?: { average: number; count: number } | null;
 };
 
 export default function JobDetail({
   job,
   initialApplied,
   isMock = false,
+  orgRating = null,
 }: JobDetailProps) {
   const eyebrow = [
     job.department?.name,
@@ -164,7 +172,16 @@ export default function JobDetail({
           {job.title}
         </h2>
         <p className="flex flex-wrap items-center gap-1.5 text-meta text-muted">
-          <span>{job.organization?.name}</span>
+          {job.organization?.slug ? (
+            <Link
+              href={`/organizations/${job.organization.slug}`}
+              className="font-medium text-ink hover:text-accent hover:underline outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
+            >
+              {job.organization.name}
+            </Link>
+          ) : (
+            <span>{job.organization?.name}</span>
+          )}
           {job.organization?.is_verified && (
             <BadgeCheck
               aria-label="Verified organization"
@@ -174,6 +191,11 @@ export default function JobDetail({
           )}
           {posted && <span>· {posted}</span>}
         </p>
+        <RatingStars
+          rating={orgRating?.average ?? 0}
+          count={orgRating?.count ?? 0}
+          size="sm"
+        />
       </div>
 
       <div className="flex flex-wrap gap-2">

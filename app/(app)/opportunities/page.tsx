@@ -67,7 +67,7 @@ type PageProps = {
 };
 
 const jobSelect =
-  "*, organization:organizations!jobs_organization_id_fkey(name,is_verified), department:departments!jobs_department_id_fkey(name), project:projects!jobs_project_id_fkey(title,type)";
+  "*, organization:organizations!jobs_organization_id_fkey(name,slug,is_verified), department:departments!jobs_department_id_fkey(name), project:projects!jobs_project_id_fkey(title,type)";
 
 // TODO: remove mock once jobs are seeded
 const mockJobs: JobWithRelations[] = [
@@ -277,6 +277,43 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   const selectedJob =
     jobs.find((job) => job.id === filters.job) ?? jobs[0] ?? null;
 
+  // Single batched query for organization ratings across all visible jobs
+  const orgRatingsMap = new Map<string, { average: number; count: number }>();
+  const orgIds = Array.from(
+    new Set(
+      jobs
+        .map((j) => j.organization_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  if (!useMock && orgIds.length > 0) {
+    const { data: reviewRows } = await db
+      .from("org_reviews")
+      .select(
+        "organization_id, communication_rating, payment_rating, environment_rating",
+      )
+      .in("organization_id", orgIds);
+
+    const grouped = new Map<string, { sum: number; count: number }>();
+    for (const r of reviewRows ?? []) {
+      const avgForRow =
+        (r.communication_rating + r.payment_rating + r.environment_rating) / 3;
+      const existing = grouped.get(r.organization_id);
+      if (existing) {
+        existing.sum += avgForRow;
+        existing.count += 1;
+      } else {
+        grouped.set(r.organization_id, { sum: avgForRow, count: 1 });
+      }
+    }
+    for (const [orgId, stats] of grouped.entries()) {
+      orgRatingsMap.set(orgId, {
+        average: Math.round((stats.sum / stats.count) * 10) / 10,
+        count: stats.count,
+      });
+    }
+  }
+
   let initialApplied = false;
   let verifiedCredits = 0;
   let isLockedBehindCredits = false;
@@ -377,6 +414,11 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
                 href={makeHref({ job: job.id })}
                 job={job}
                 selected={selectedJob?.id === job.id}
+                orgRating={
+                  job.organization_id
+                    ? (orgRatingsMap.get(job.organization_id) ?? null)
+                    : null
+                }
               />
             ))}
           </div>
@@ -415,6 +457,11 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
                 job={selectedJob}
                 initialApplied={initialApplied}
                 isMock={useMock}
+                orgRating={
+                  selectedJob.organization_id
+                    ? (orgRatingsMap.get(selectedJob.organization_id) ?? null)
+                    : null
+                }
               />
             </JobEligibilityProvider>
           ) : (

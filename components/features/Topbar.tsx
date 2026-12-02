@@ -28,6 +28,7 @@ const ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: "/opportunities", title: "Job opportunities" },
   { prefix: "/messages", title: "Messages" },
   { prefix: "/recruiter", title: "Recruiter dashboard" },
+  { prefix: "/organizations", title: "Production house" },
   { prefix: "/wallet", title: "Payments" },
   { prefix: "/settings", title: "Settings" },
 ];
