@@ -85,7 +85,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     ...post,
     author: authorRes.data ?? {
       id: post.author_id,
-      full_name: "Crewline member",
+      full_name: "CineFile member",
       username: "member",
       avatar_url: null,
       headline: null,

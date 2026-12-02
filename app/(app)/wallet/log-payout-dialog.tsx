@@ -254,7 +254,7 @@ export default function LogPayoutDialog({
               {mode === "daily_wage" ? "Log shoot day" : "Add milestone"}
             </DialogTitle>
             <DialogDescription>
-              Crewline records this entry. Payment itself happens between you
+              CineFile records this entry. Payment itself happens between you
               and your crew.
             </DialogDescription>
           </DialogHeader>

@@ -378,7 +378,7 @@ export function ProjectCreateForm({ departments }: ProjectCreateFormProps) {
             Production commitments
           </h2>
           <p className="text-[12px] text-muted">
-            CREWLINE projects pledge to transparent standards. Select the commitments for this set.
+            CINEFILE projects pledge to transparent standards. Select the commitments for this set.
           </p>
         </div>
 

@@ -265,7 +265,7 @@ export default async function WalletPage({ searchParams }: PageProps) {
     {
       label: "Pending Post-Project Escrow (₹)",
       value: currencyFormatter.format(Number(summary?.pending_release ?? 0)),
-      hint: "Tracked in Crewline, no funds held",
+      hint: "Tracked in CineFile, no funds held",
     },
     {
       label: "Unpaid Daily Wages (₹)",
@@ -285,7 +285,7 @@ export default async function WalletPage({ searchParams }: PageProps) {
             Earnings &amp; payouts
           </h1>
           <p className="text-body text-muted">
-            Track wages and project payments in rupees. Crewline records what is
+            Track wages and project payments in rupees. CineFile records what is
             agreed and approved; payments themselves are made between you and
             your crew.
           </p>
@@ -613,7 +613,7 @@ export default async function WalletPage({ searchParams }: PageProps) {
         )}
 
         <p className="text-meta text-muted">
-          Crewline tracks logs, approvals and releases. It does not hold or
+          CineFile tracks logs, approvals and releases. It does not hold or
           transfer money.
         </p>
       </div>

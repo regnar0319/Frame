@@ -102,7 +102,7 @@ export default async function ProjectPaymentsCard({
           Payments &amp; wages
         </h2>
         <p className="text-meta text-muted">
-          Tracked in Crewline. Payments are made between you and your crew.
+          Tracked in CineFile. Payments are made between you and your crew.
         </p>
       </div>
 

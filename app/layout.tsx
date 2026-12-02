@@ -8,7 +8,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Frame",
+  title: "CineFile",
   description: "Every craft. Connected.",
 };
 

@@ -24,7 +24,7 @@ export default function WalletBalance({ balance }: WalletBalanceProps) {
           {formattedBalance}
         </p>
         <p className="mt-1 text-eyebrow font-medium uppercase opacity-70">
-          Crewline credits
+          CineFile credits
         </p>
       </div>
       <p className="text-card/60 text-meta">

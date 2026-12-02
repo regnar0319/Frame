@@ -64,7 +64,7 @@ function getThemeServerSnapshot(): null {
 
 export function Topbar({
   hasUnreadNotifications = true,
-  name = "Crewline Member",
+  name = "CineFile Member",
   username = "",
   avatar = null,
 }: TopbarProps) {

@@ -1,6 +1,8 @@
-# Context.md: Frame
+# Context.md: CineFile
 
-> **Frame** is a professional network for India's entertainment industry. *"Every craft. Connected."*
+Product name: CineFile (formerly Crewline and Frame in earlier drafts).
+
+> **CineFile** is a professional network for India's entertainment industry. *"Every craft. Connected."*
 > People from every department (acting to stunts) build a verified portfolio and credits, find collaborators, join projects, and apply to jobs. Production houses hire through a recruiter studio.
 > Voice: warm, respectful of every role ("No small roles. Only shared vision."), India-first.
 > Read this file before generating code. `schema.sql` is the source of truth for the database.
@@ -43,7 +45,7 @@ fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
 borderRadius: { card: "12px", control: "8px", pill: "9999px" },
 ```
 
-**Typography:** page H1 28 to 32px semibold, tight tracking ("Your industry, in focus."); card titles 16 to 20px semibold; body 13 to 14px; meta 11 to 12px muted; **eyebrow labels** 9 to 10px UPPERCASE with wide tracking ("YOUR NEXT CHAPTER", "WORKSPACE"). Wordmark `Frame` is heavy uppercase, with a tiny uppercase tagline `EVERY CRAFT. CONNECTED.`
+**Typography:** page H1 28 to 32px semibold, tight tracking ("Your industry, in focus."); card titles 16 to 20px semibold; body 13 to 14px; meta 11 to 12px muted; **eyebrow labels** 9 to 10px UPPERCASE with wide tracking ("YOUR NEXT CHAPTER", "WORKSPACE"). Wordmark `CineFile` is heavy uppercase, with a tiny uppercase tagline `EVERY CRAFT. CONNECTED.`
 
 **App shell (all authenticated screens)**
 - **Left sidebar (white, ~190px):** wordmark and tagline; `WORKSPACE` nav: Home feed, Explore professionals, Departments, Projects, Opportunities, Messages, Recruiter studio, Credit wallet. Active item = black pill with white text. `YOUR NETWORK` block lists the user's collective (e.g. *Mumbai Film Collective, Independent cinema · India*). Bottom: user chip (avatar, name, "View your profile →") and `Settings ↗`.

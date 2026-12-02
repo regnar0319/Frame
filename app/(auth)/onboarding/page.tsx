@@ -35,7 +35,7 @@ export default async function OnboardingPage() {
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
           <p className="text-title font-extrabold uppercase tracking-tight">
-            CREWLINE
+            CINEFILE
           </p>
           <p className="text-eyebrow font-medium uppercase tracking-widest text-muted">
             YOUR PROFILE&nbsp; / &nbsp;QUICK SETUP

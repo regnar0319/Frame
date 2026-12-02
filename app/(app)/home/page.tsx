@@ -284,7 +284,7 @@ async function enrichFeedPosts(
     ...post,
     author: authorMap.get(post.author_id) ?? {
       id: post.author_id,
-      full_name: "Crewline member",
+      full_name: "CineFile member",
       username: "member",
       avatar_url: null,
       headline: null,
@@ -432,7 +432,7 @@ export default async function HomePage(props: {
   }
 
   const userId = user?.id;
-  const userName = user ? (profile?.full_name ?? "Crewline Member") : "Aditi Rao";
+  const userName = user ? (profile?.full_name ?? "CineFile Member") : "Aditi Rao";
   const userUsername = user ? (profile?.username ?? "") : "aditi";
   const userAvatar = user ? (profile?.avatar_url ?? null) : "/images/aditi.jpg";
 
@@ -591,7 +591,7 @@ export default async function HomePage(props: {
                       </div>
                       <span className="truncate text-[10.5px] text-muted">
                         {[person.primary_role, person.city].filter(Boolean).join(" · ") ||
-                          "Crewline professional"}
+                          "CineFile professional"}
                       </span>
                     </div>
                   </Link>

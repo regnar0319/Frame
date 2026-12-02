@@ -183,7 +183,7 @@ export default function LoginPage() {
           </div>
 
           <Button className="w-full" disabled={isSubmitting} type="submit">
-            {isSubmitting ? "Signing in…" : "Sign in to Crewline →"}
+            {isSubmitting ? "Signing in…" : "Sign in to CineFile →"}
           </Button>
         </form>
 

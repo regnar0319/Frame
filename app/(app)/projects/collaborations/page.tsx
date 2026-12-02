@@ -116,7 +116,7 @@ export default async function CollaborationsPage({ searchParams }: Collaboration
           <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link href="/login?next=/projects/collaborations">
               <Button className="rounded-control bg-ink px-6 text-[13px] font-medium text-canvas hover:opacity-90 outline-none focus-visible:ring-1 focus-visible:ring-ink">
-                Sign in to CREWLINE
+                Sign in to CINEFILE
               </Button>
             </Link>
 

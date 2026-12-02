@@ -228,7 +228,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
                   Verified project credits
                 </h2>
                 <p className="mt-0.5 text-[13px] text-muted">
-                  Recognized industry contributions verified through CREWLINE.
+                  Recognized industry contributions verified through CINEFILE.
                 </p>
               </div>
 
@@ -529,7 +529,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
               Verified project credits
             </h2>
             <p className="mt-0.5 text-[13px] text-muted">
-              Recognized industry contributions verified through CREWLINE.
+              Recognized industry contributions verified through CINEFILE.
             </p>
           </div>
 
