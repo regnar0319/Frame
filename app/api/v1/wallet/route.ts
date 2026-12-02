@@ -54,7 +54,7 @@ export async function GET(request: Request) {
     const role = filters.role ?? "all";
 
     const summaryQuery = supabase.rpc("payout_summary", {
-      p_project: filters.projectId ?? null,
+      p_project: filters.projectId ?? undefined,
     });
     let entriesQuery = supabase
       .from("project_payouts")

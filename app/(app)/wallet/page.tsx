@@ -221,7 +221,7 @@ export default async function WalletPage({ searchParams }: PageProps) {
   const page = filters.page ?? 1;
 
   const projectOptionsQuery = loadProjectOptions(supabase, user.id);
-  const summaryQuery = supabase.rpc("payout_summary", { p_project: null });
+  const summaryQuery = supabase.rpc("payout_summary", { p_project: undefined });
   let payoutsQuery = supabase
     .from("project_payouts")
     .select(
