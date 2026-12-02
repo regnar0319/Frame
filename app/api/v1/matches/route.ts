@@ -47,6 +47,7 @@ type ProfileMatchRow = Pick<
 type MatchFacts = {
   departmentMatch: boolean;
   availabilityCompatible: boolean;
+  availabilityReason: boolean;
   verifiedCreditsCount: number;
   experienceMeetsMinimum: boolean;
   isVerified: boolean;
@@ -82,6 +83,21 @@ function isAvailabilityCompatible(
   );
 }
 
+function shouldIncludeAvailabilityReason(
+  profile: AvailabilityProfile,
+  jobStartDate: string | null,
+) {
+  if (profile.availability === "available") {
+    return jobStartDate === null;
+  }
+  return (
+    profile.availability === "available_from" &&
+    profile.available_from !== null &&
+    jobStartDate !== null &&
+    jobStartDate >= profile.available_from
+  );
+}
+
 function getMatchScore(facts: MatchFacts) {
   let score = 65;
   if (facts.departmentMatch) score += 12;
@@ -96,7 +112,7 @@ function getMatchScore(facts: MatchFacts) {
 function getWhyYouMatch(facts: MatchFacts) {
   const reasons: string[] = [];
   if (facts.departmentMatch) reasons.push("Your verified skills align");
-  if (facts.availabilityCompatible) {
+  if (facts.availabilityReason) {
     reasons.push("Available for the shoot dates");
   }
   if (facts.verifiedCreditsCount >= 1) {
@@ -198,16 +214,21 @@ async function getTalentMatches(
 
   const organizationIds = [...new Set(jobs.map((job) => job.organization_id))];
   const organizationNames = new Map<string, string>();
+  const verifiedOrganizations = new Map<string, boolean>();
   for (const batch of chunks(organizationIds, ID_BATCH_SIZE)) {
     const { data, error } = await db
       .from("organizations")
-      .select("id, name")
+      .select("id, name, is_verified")
       .in("id", batch);
     if (error) {
       return failure(500, "Could not load matches");
     }
     for (const organization of data ?? []) {
       organizationNames.set(organization.id, organization.name);
+      verifiedOrganizations.set(
+        organization.id,
+        organization.is_verified === true,
+      );
     }
   }
 
@@ -249,6 +270,10 @@ async function getTalentMatches(
       const facts: MatchFacts = {
         departmentMatch,
         availabilityCompatible,
+        availabilityReason: shouldIncludeAvailabilityReason(
+          profile,
+          job.start_date,
+        ),
         verifiedCreditsCount,
         experienceMeetsMinimum,
         isVerified: profile.is_verified === true,
@@ -261,6 +286,8 @@ async function getTalentMatches(
           id: job.id,
           title: job.title,
           organizationName: organizationNames.get(job.organization_id) ?? null,
+          verifiedProductionHouse:
+            verifiedOrganizations.get(job.organization_id) ?? false,
           department:
             job.department_id === null
               ? null
@@ -328,6 +355,16 @@ async function getRecruiterMatches(
   ) {
     return failure(403, "Not allowed to view matches for this job");
   }
+
+  const { data: organization, error: organizationError } = await db
+    .from("organizations")
+    .select("is_verified")
+    .eq("id", job.organization_id)
+    .maybeSingle();
+  if (organizationError) {
+    return failure(500, "Could not load matches");
+  }
+  const verifiedProductionHouse = organization?.is_verified === true;
 
   const organizationMemberIds = new Set<string>();
   for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -461,6 +498,10 @@ async function getRecruiterMatches(
       const facts: MatchFacts = {
         departmentMatch,
         availabilityCompatible,
+        availabilityReason: shouldIncludeAvailabilityReason(
+          profile,
+          job.start_date,
+        ),
         verifiedCreditsCount,
         experienceMeetsMinimum,
         isVerified: profile.is_verified === true,
@@ -477,6 +518,7 @@ async function getRecruiterMatches(
           city: profile.city,
           years_experience: profile.years_experience,
           availability: profile.availability,
+          verifiedProductionHouse,
           is_verified: profile.is_verified,
           avatar_url: profile.avatar_url,
           verifiedCreditsCount,
