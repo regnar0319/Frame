@@ -61,7 +61,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       {
         p_request: idResult.data,
         p_status: validation.data.status,
-        p_reason: validation.data.reason ?? null,
+        p_reason: validation.data.reason ?? undefined,
       },
     );
 
