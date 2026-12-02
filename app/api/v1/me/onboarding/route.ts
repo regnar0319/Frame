@@ -2,6 +2,23 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { onboardingSchema } from "@/lib/validators/onboarding";
 
+function failure(status: number, message: string) {
+  return NextResponse.json({ data: null, error: message }, { status });
+}
+
+function databaseFailure(error: { code: string }, fallback: string) {
+  if (error.code === "42501") {
+    return failure(403, "You do not have permission to update onboarding");
+  }
+  if (error.code === "23505") {
+    return failure(409, "That onboarding selection already exists");
+  }
+  if (["23503", "23514", "22P02"].includes(error.code)) {
+    return failure(400, "Invalid onboarding selection");
+  }
+  return failure(500, fallback);
+}
+
 export async function PUT(request: Request) {
   try {
     const supabase = await createClient();
@@ -28,14 +45,22 @@ export async function PUT(request: Request) {
 
     const validation = onboardingSchema.safeParse(body);
     if (!validation.success) {
-      return NextResponse.json(
-        {
-          data: null,
-          error:
-            validation.error.issues[0]?.message ?? "Invalid request body",
-        },
-        { status: 400 },
+      return failure(
+        400,
+        validation.error.issues[0]?.message ?? "Invalid request body",
       );
+    }
+
+    const { data: profile, error: profileLookupError } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profileLookupError) {
+      return databaseFailure(profileLookupError, "Could not load profile");
+    }
+    if (!profile) {
+      return failure(404, "Profile not found");
     }
 
     const { error: deleteError } = await supabase
@@ -43,7 +68,7 @@ export async function PUT(request: Request) {
       .delete()
       .eq("profile_id", user.id);
     if (deleteError) {
-      throw new Error(deleteError.message);
+      return databaseFailure(deleteError, "Could not update departments");
     }
 
     const rows = validation.data.departmentIds.map((departmentId) => ({
@@ -55,7 +80,7 @@ export async function PUT(request: Request) {
       .from("profile_departments")
       .insert(rows);
     if (insertError) {
-      throw new Error(insertError.message);
+      return databaseFailure(insertError, "Could not update departments");
     }
 
     const { error: profileError } = await supabase
@@ -66,14 +91,11 @@ export async function PUT(request: Request) {
       })
       .eq("id", user.id);
     if (profileError) {
-      throw new Error(profileError.message);
+      return databaseFailure(profileError, "Could not save onboarding");
     }
 
     return NextResponse.json({ data: { ok: true }, error: null });
   } catch {
-    return NextResponse.json(
-      { data: null, error: "Something went wrong" },
-      { status: 500 },
-    );
+    return failure(500, "Something went wrong");
   }
 }

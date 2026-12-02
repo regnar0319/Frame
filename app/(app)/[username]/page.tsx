@@ -111,6 +111,7 @@ export default async function ProfilePage({ params }: PageProps) {
     { data: tagData, error: tagError },
     { data: profileCreditsData, error: profileCreditsError },
     { data: recommendationsData, error: recommendationsError },
+    { count: verifiedCreditsCount },
   ] = await Promise.all([
     db
       .from("spotlights")
@@ -160,6 +161,18 @@ export default async function ProfilePage({ params }: PageProps) {
       .eq("status", "visible")
       .order("created_at", { ascending: false, nullsFirst: false })
       .limit(20),
+    (async () => {
+      try {
+        const { count, error } = await db
+          .from("project_credits")
+          .select("*", { count: "exact", head: true })
+          .eq("profile_id", profile.id)
+          .eq("status", "verified");
+        return { count: error ? 0 : (count ?? 0) };
+      } catch {
+        return { count: 0 };
+      }
+    })(),
   ]);
 
   const featuredDepartment = spotlightError
@@ -259,6 +272,7 @@ export default async function ProfilePage({ params }: PageProps) {
           featuredDepartment={featuredDepartment}
           isOwner={user?.id === profile.id}
           profile={profile}
+          verifiedCreditsCount={verifiedCreditsCount}
         />
 
         <ProfileTabs

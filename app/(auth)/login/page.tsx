@@ -12,6 +12,25 @@ import { loginSchema } from "@/lib/validators/auth";
 const demoEmail = process.env.NEXT_PUBLIC_DEMO_EMAIL ?? "";
 const demoPassword = process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "";
 
+function getSafeNextPath() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (
+    !next ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.startsWith("/\\")
+  ) {
+    return "/home";
+  }
+
+  const nextUrl = new URL(next, window.location.origin);
+  if (nextUrl.origin !== window.location.origin) {
+    return "/home";
+  }
+
+  return `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
@@ -20,7 +39,7 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function redirectHome() {
-    router.push("/home");
+    router.push(getSafeNextPath());
     router.refresh();
   }
 
@@ -67,7 +86,9 @@ export default function LoginPage() {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/home` },
+        options: {
+          redirectTo: `${window.location.origin}${getSafeNextPath()}`,
+        },
       });
 
       if (error) {

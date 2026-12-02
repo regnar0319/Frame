@@ -8,7 +8,7 @@ export default function AuthSplitLayout({
 }) {
   return (
     <div className="min-h-screen bg-card lg:grid lg:grid-cols-2">
-      <aside className="relative hidden min-h-screen flex-col bg-ink text-card lg:flex">
+      <aside className="relative hidden min-h-screen flex-col bg-feature-gradient text-accent-foreground lg:flex">
         <div className="relative h-[65vh] shrink-0">
           <Image
             src="/images/login-bg.jpg"

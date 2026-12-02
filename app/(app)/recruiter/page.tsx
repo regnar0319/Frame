@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import PipelineTable from "@/components/features/PipelineTable";
+import { RatingStars } from "@/components/features/RatingStars";
 import StatCard from "@/components/features/StatCard";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
@@ -161,7 +162,7 @@ export default async function RecruiterPage({ searchParams }: PageProps) {
 
   const { data: memberships, error: membershipsError } = await supabase
     .from("organization_members")
-    .select("organization_id, created_at, organizations(id, name)")
+    .select("organization_id, created_at, organizations(id, name, slug)")
     .eq("profile_id", user.id)
     .order("created_at", { ascending: true, nullsFirst: false });
 
@@ -207,10 +208,33 @@ export default async function RecruiterPage({ searchParams }: PageProps) {
   }
 
   const organizationId = selectedMembership.organization_id;
-  const [statsResult, pipelineResult] = await Promise.all([
+  const [statsResult, pipelineResult, reviewsResult] = await Promise.all([
     supabase.rpc("recruiter_stats", { p_org: organizationId }),
     supabase.rpc("hiring_pipeline", { p_org: organizationId }),
+    supabase
+      .from("org_reviews")
+      .select("communication_rating, payment_rating, environment_rating")
+      .eq("organization_id", organizationId),
   ]);
+
+  const orgReviews = reviewsResult.data ?? [];
+  const reviewCount = orgReviews.length;
+  const orgAvgRating =
+    reviewCount > 0
+      ? Math.round(
+          (orgReviews.reduce(
+            (sum, r) =>
+              sum +
+              (r.communication_rating +
+                r.payment_rating +
+                r.environment_rating) /
+                3,
+            0,
+          ) /
+            reviewCount) *
+            10,
+        ) / 10
+      : 0;
 
   if (statsResult.error) {
     throw new Error(statsResult.error.message);
@@ -282,6 +306,17 @@ export default async function RecruiterPage({ searchParams }: PageProps) {
           <p className="text-body text-muted">
             {greeting}, {organization.name}. Here&apos;s your production pulse.
           </p>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <RatingStars rating={orgAvgRating} count={reviewCount} size="sm" />
+            {organization.slug && (
+              <Link
+                href={`/organizations/${organization.slug}`}
+                className="text-meta font-medium text-accent hover:underline outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
+              >
+                View studio reviews →
+              </Link>
+            )}
+          </div>
         </div>
         <Button
           asChild
