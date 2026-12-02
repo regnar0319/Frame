@@ -195,9 +195,11 @@ export default function Messages() {
         const inbox = await refreshInbox();
         if (!active) return;
 
-        const recipientId = new URLSearchParams(window.location.search).get(
-          "to",
-        );
+        const params = new URLSearchParams(window.location.search);
+        const recipientId = params.get("to");
+        const requestedConversationId =
+          params.get("conversationId") ?? params.get("thread");
+
         if (recipientId && processedRecipientRef.current !== recipientId) {
           processedRecipientRef.current = recipientId;
           const response = await fetch("/api/v1/conversations", {
@@ -211,6 +213,13 @@ export default function Messages() {
           setThreadLoading(true);
           setShowMobileThread(true);
           await refreshInbox();
+        } else if (
+          requestedConversationId &&
+          inbox.some((c) => c.id === requestedConversationId)
+        ) {
+          setSelectedId(requestedConversationId);
+          setThreadLoading(true);
+          setShowMobileThread(true);
         } else if (inbox.length > 0) {
           setThreadLoading(true);
         }

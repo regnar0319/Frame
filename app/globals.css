@@ -15,6 +15,8 @@
   --accent-foreground: #FFFFFF;
   --feature-from: #7A1424;
   --feature-to: #140D0F;
+  --swipe-from: #5C0F1D;
+  --swipe-to: #0E0B0D;
 }
 
 .dark {
@@ -29,6 +31,8 @@
   --accent-foreground: #FFFFFF;
   --feature-from: #5C0F1D;
   --feature-to: #0E0B0D;
+  --swipe-from: #5C0F1D;
+  --swipe-to: #0E0B0D;
 }
 
 @theme inline {
@@ -67,6 +71,10 @@
 
 @utility bg-feature-gradient {
   background-image: linear-gradient(135deg, var(--feature-from), var(--feature-to));
+}
+
+@utility bg-swipe-panel-gradient {
+  background-image: linear-gradient(135deg, var(--swipe-from), var(--swipe-to));
 }
 
 @layer base {

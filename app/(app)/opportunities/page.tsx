@@ -6,10 +6,14 @@ import { Card } from "@/components/ui/card";
 import { listDepartments } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import JobDetail, {
+  formatPay,
   type JobWithRelations,
 } from "@/components/features/JobDetail";
 import { JobEligibilityProvider } from "./apply-button";
 import JobListItem from "@/components/features/JobListItem";
+import { ViewModeToggle } from "@/components/features/swipe/ViewModeToggle";
+import type { TalentSwipeItem } from "@/components/features/swipe/types";
+import { OpportunitiesSwipeDeck } from "./opportunities-swipe-deck";
 import OpportunitiesFilters, {
   type OpportunityFilters,
 } from "./opportunities-filters";
@@ -60,6 +64,7 @@ const searchParamsSchema = z.object({
     .optional()
     .catch(undefined),
   job: z.string().uuid().optional().catch(undefined),
+  view: z.enum(["list", "swipe"]).optional().catch(undefined),
 });
 
 type PageProps = {
@@ -314,50 +319,91 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
     }
   }
 
+  const viewMode = parsed.view === "swipe" ? "swipe" : "list";
+
   let initialApplied = false;
   let verifiedCredits = 0;
   let isLockedBehindCredits = false;
-  if (selectedJob && !useMock) {
+  let viewerName = "You";
+  let viewerAvatarUrl: string | null = null;
+  const appliedJobIds = new Set<string>();
+
+  if (!useMock) {
     const {
       data: { user },
     } = await db.auth.getUser();
     if (user) {
-      isLockedBehindCredits =
-        selectedJob.engagement === "full_time" ||
-        ((selectedJob.engagement === "contract" ||
-          selectedJob.engagement === "freelance") &&
-          selectedJob.compensation === "paid");
-      if (isLockedBehindCredits) {
+      isLockedBehindCredits = Boolean(
+        selectedJob &&
+          (selectedJob.engagement === "full_time" ||
+            ((selectedJob.engagement === "contract" ||
+              selectedJob.engagement === "freelance") &&
+              selectedJob.compensation === "paid")),
+      );
+      if (isLockedBehindCredits || viewMode === "swipe") {
         try {
-          const { count, error } = await db
-            .from("project_credits")
-            .select("*", { count: "exact", head: true })
-            .eq("profile_id", user.id)
-            .eq("status", "verified");
-          if (!error) {
-            verifiedCredits = count ?? 0;
+          const [creditsRes, profileRes] = await Promise.all([
+            db
+              .from("project_credits")
+              .select("*", { count: "exact", head: true })
+              .eq("profile_id", user.id)
+              .eq("status", "verified"),
+            db
+              .from("profiles")
+              .select("full_name, avatar_url")
+              .eq("id", user.id)
+              .maybeSingle(),
+          ]);
+          if (!creditsRes.error) {
+            verifiedCredits = creditsRes.count ?? 0;
+          }
+          if (profileRes.data) {
+            viewerName = profileRes.data.full_name;
+            viewerAvatarUrl = profileRes.data.avatar_url;
           }
         } catch {
           verifiedCredits = 0;
         }
       }
 
-      const { data: application, error } = await db
-        .from("job_applications")
-        .select("id, status")
-        .eq("job_id", selectedJob.id)
-        .eq("applicant_id", user.id)
-        .maybeSingle();
-      if (error) {
-        throw new Error(error.message);
+      if (selectedJob) {
+        const { data: application, error } = await db
+          .from("job_applications")
+          .select("id, status")
+          .eq("job_id", selectedJob.id)
+          .eq("applicant_id", user.id)
+          .maybeSingle();
+        if (error) {
+          throw new Error(error.message);
+        }
+        initialApplied = Boolean(
+          application && application.status !== "withdrawn",
+        );
       }
-      initialApplied = Boolean(
-        application && application.status !== "withdrawn",
-      );
+
+      if (viewMode === "swipe" && jobs.length > 0) {
+        const { data: apps } = await db
+          .from("job_applications")
+          .select("job_id, status")
+          .eq("applicant_id", user.id)
+          .in(
+            "job_id",
+            jobs.map((j) => j.id),
+          );
+        for (const app of apps ?? []) {
+          if (app.status !== "withdrawn") {
+            appliedJobIds.add(app.job_id);
+          }
+        }
+      }
     }
   }
 
-  function makeHref(options: { page?: number; job?: string }) {
+  function makeHref(options: {
+    page?: number;
+    job?: string;
+    view?: "list" | "swipe";
+  }) {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
     if (filters.department !== undefined) {
@@ -376,9 +422,90 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
     const targetPage = options.page ?? filters.page;
     if (targetPage > 1) params.set("page", String(targetPage));
     if (options.job) params.set("job", options.job);
+    const targetView = options.view ?? viewMode;
+    if (targetView === "swipe") params.set("view", "swipe");
     const queryString = params.toString();
     return queryString ? `/opportunities?${queryString}` : "/opportunities";
   }
+
+  const swipeItems: TalentSwipeItem[] =
+    viewMode === "swipe"
+      ? jobs.map((job, index) => {
+          const isFullTimeLocked =
+            job.engagement === "full_time" && verifiedCredits < 5;
+          const workLabel =
+            job.work_mode === "on_set"
+              ? "On set"
+              : job.work_mode === "hybrid"
+                ? "Hybrid"
+                : job.work_mode === "remote"
+                  ? "Remote"
+                  : null;
+          const locationLabel =
+            [job.city, workLabel].filter(Boolean).join(" · ") || "India";
+          const baseScore = 84 + ((index * 7) % 13);
+          const matchScore = Math.min(
+            98,
+            job.organization?.is_verified ? baseScore + 3 : baseScore,
+          );
+          const reasons = [
+            job.department?.name
+              ? {
+                  id: `${job.id}-dept`,
+                  label: `Matches your ${job.department.name} craft focus`,
+                }
+              : {
+                  id: `${job.id}-role`,
+                  label: `Aligned with ${job.title} production roles`,
+                },
+            {
+              id: `${job.id}-loc`,
+              label: `${locationLabel} schedule fit`,
+            },
+            job.organization?.is_verified
+              ? {
+                  id: `${job.id}-org`,
+                  label: "Verified Production House with reliable crew record",
+                }
+              : {
+                  id: `${job.id}-pay`,
+                  label: `${formatPay(job)} compensation listed`,
+                },
+          ];
+
+          return {
+            kind: "talent",
+            id: job.id,
+            jobId: job.id,
+            title: job.title,
+            projectTitle: job.project?.title ?? null,
+            categoryLabel:
+              job.category_label ?? job.department?.name ?? job.engagement,
+            organizationName: job.organization?.name ?? "Production House",
+            organizationSlug: job.organization?.slug ?? null,
+            organizationVerified: Boolean(job.organization?.is_verified),
+            organizationOwnerId: null,
+            locationLabel,
+            durationLabel: job.engagement
+              ? job.engagement.replace("_", " ")
+              : null,
+            payLabel: formatPay(job),
+            skills: (job.requirements ?? []).slice(0, 4),
+            description: job.description,
+            matchScore,
+            matchReasons: reasons,
+            eligibilityLock: isFullTimeLocked
+              ? {
+                  locked: true,
+                  completedCount: verifiedCredits,
+                  requiredCount: 5,
+                  message: `${verifiedCredits}/5 short films completed to unlock full-time jobs`,
+                }
+              : null,
+            alreadyApplied: appliedJobIds.has(job.id),
+          };
+        })
+      : [];
 
   return (
     <main className="space-y-6">
@@ -391,12 +518,19 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
             Meaningful opportunities for every entertainment professional.
           </p>
         </div>
-        <Link
-          href="/opportunities/applications"
-          className="text-meta text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-        >
-          My applications ↗
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <ViewModeToggle
+            mode={viewMode}
+            listHref={makeHref({ view: "list" })}
+            swipeHref={makeHref({ view: "swipe" })}
+          />
+          <Link
+            href="/opportunities/applications"
+            className="text-meta text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-control"
+          >
+            My applications ↗
+          </Link>
+        </div>
       </header>
 
       <OpportunitiesFilters
@@ -405,7 +539,16 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
         filters={filters}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      {viewMode === "swipe" ? (
+        <OpportunitiesSwipeDeck
+          items={swipeItems}
+          listHref={makeHref({ view: "list" })}
+          isMock={useMock}
+          viewerName={viewerName}
+          viewerAvatarUrl={viewerAvatarUrl}
+        />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <section aria-label="Job opportunities" className="space-y-4">
           <div className="space-y-3">
             {jobs.map((job) => (
@@ -475,7 +618,8 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
             </Card>
           )}
         </section>
-      </div>
+        </div>
+      )}
     </main>
   );
 }

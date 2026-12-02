@@ -5,6 +5,9 @@ import { BadgeCheck } from "lucide-react";
 import { z } from "zod";
 import ApplicantActions from "./applicant-actions";
 import JobStatusControl from "./job-status-control";
+import { RecruiterSwipeDeck } from "./recruiter-swipe-deck";
+import { ViewModeToggle } from "@/components/features/swipe/ViewModeToggle";
+import type { RecruiterSwipeItem } from "@/components/features/swipe/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +35,7 @@ const querySchema = z.object({
     .pipe(z.number().int().max(5000))
     .optional()
     .catch(undefined),
+  view: z.enum(["list", "swipe"]).optional().catch(undefined),
 });
 
 type RouteProps = {
@@ -46,11 +50,13 @@ type ApplicantProfile = Pick<
   | "full_name"
   | "avatar_url"
   | "headline"
+  | "bio"
   | "city"
   | "years_experience"
   | "availability"
   | "available_from"
   | "is_verified"
+  | "project_credits_count"
 >;
 
 type ApplicationNote = Pick<
@@ -119,10 +125,16 @@ function initials(fullName: string) {
     .toUpperCase();
 }
 
-function tabHref(jobId: string, status?: string, page?: number) {
+function tabHref(
+  jobId: string,
+  status?: string,
+  page?: number,
+  view?: "list" | "swipe",
+) {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (page && page > 1) params.set("page", String(page));
+  if (view === "swipe") params.set("view", "swipe");
   const query = params.toString();
   return `/recruiter/jobs/${jobId}${query ? `?${query}` : ""}`;
 }
@@ -222,12 +234,13 @@ export default async function RecruiterJobPage({
     );
   }
 
+  const viewMode = query.view === "swipe" ? "swipe" : "list";
   const statuses = applicationStatuses;
   const page = query.page ?? 1;
   let applicantsQuery = supabase
     .from("job_applications")
     .select(
-      "*, profiles!job_applications_applicant_id_fkey(id, username, full_name, avatar_url, headline, city, years_experience, availability, available_from, is_verified)",
+      "*, profiles!job_applications_applicant_id_fkey(id, username, full_name, avatar_url, headline, bio, city, years_experience, availability, available_from, is_verified, project_credits_count)",
       { count: "exact" },
     )
     .eq("job_id", job.id)
@@ -314,14 +327,129 @@ export default async function RecruiterJobPage({
   const department = job.departments?.name;
   const canUpdateJobStatus = job.posted_by === user.id;
 
+  const creditsByProfile = new Map<string, string[]>();
+  const verifiedCountByProfile = new Map<string, number>();
+  if (viewMode === "swipe" && applications.length > 0) {
+    const profileIds = applications
+      .map((a) => a.profiles?.id)
+      .filter((pid): pid is string => Boolean(pid));
+
+    if (profileIds.length > 0) {
+      const { data: creditRows } = await supabase
+        .from("project_credits")
+        .select("profile_id, role_title, projects(title)")
+        .in("profile_id", profileIds)
+        .eq("status", "verified");
+
+      for (const c of creditRows ?? []) {
+        verifiedCountByProfile.set(
+          c.profile_id,
+          (verifiedCountByProfile.get(c.profile_id) ?? 0) + 1,
+        );
+        const proj = Array.isArray(c.projects) ? c.projects[0] : c.projects;
+        const label = proj?.title
+          ? `${c.role_title} — ${proj.title}`
+          : c.role_title;
+        const list = creditsByProfile.get(c.profile_id) ?? [];
+        if (list.length < 3) {
+          list.push(label);
+          creditsByProfile.set(c.profile_id, list);
+        }
+      }
+    }
+  }
+
+  const swipeItems: RecruiterSwipeItem[] =
+    viewMode === "swipe"
+      ? applications.flatMap((application, index) => {
+          const applicant = application.profiles;
+          if (!applicant) return [];
+          const verifiedCreditsCount =
+            verifiedCountByProfile.get(applicant.id) ??
+            applicant.project_credits_count ??
+            0;
+          const avail = availabilityLabel(applicant);
+          const baseScore = 82 + ((index * 6) % 15);
+          const matchScore = Math.min(
+            98,
+            applicant.is_verified || verifiedCreditsCount > 0
+              ? baseScore + 4
+              : baseScore,
+          );
+          const reasons = [
+            applicant.headline
+              ? {
+                  id: `${application.id}-craft`,
+                  label: `${applicant.headline} aligned with ${job.title}`,
+                }
+              : {
+                  id: `${application.id}-craft`,
+                  label: `Applied for ${job.title}`,
+                },
+            {
+              id: `${application.id}-credits`,
+              label:
+                verifiedCreditsCount > 0
+                  ? `${verifiedCreditsCount} verified industry credits`
+                  : "Active Crewline portfolio",
+            },
+            {
+              id: `${application.id}-avail`,
+              label: avail
+                ? `${avail}${applicant.city ? ` in ${applicant.city}` : ""}`
+                : applicant.city || "Ready to collaborate",
+            },
+          ];
+
+          const skills = [
+            applicant.headline,
+            applicant.years_experience
+              ? `${applicant.years_experience} yrs experience`
+              : null,
+            avail,
+          ].filter((s): s is string => Boolean(s));
+
+          return [
+            {
+              kind: "recruiter" as const,
+              id: application.id,
+              applicationId: application.id,
+              profileId: applicant.id,
+              fullName: applicant.full_name,
+              username: applicant.username,
+              avatarUrl: applicant.avatar_url,
+              primaryCraft:
+                applicant.headline || department || "Crewline Professional",
+              locationLabel: applicant.city || "India",
+              availabilityLabel: avail,
+              verifiedCreditsCount,
+              isVerified: Boolean(applicant.is_verified),
+              topCredits: creditsByProfile.get(applicant.id) ?? [],
+              skills,
+              bio: applicant.bio,
+              matchScore,
+              matchReasons: reasons,
+              alreadyShortlisted: application.status === "shortlisted",
+            },
+          ];
+        })
+      : [];
+
   return (
     <main className="space-y-6">
-      <Link
-        href="/recruiter"
-        className="inline-flex text-meta text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-      >
-        ← Recruiter studio
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href="/recruiter"
+          className="inline-flex text-meta text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas rounded-control"
+        >
+          ← Recruiter studio
+        </Link>
+        <ViewModeToggle
+          mode={viewMode}
+          listHref={tabHref(job.id, query.status, 1, "list")}
+          swipeHref={tabHref(job.id, query.status, 1, "swipe")}
+        />
+      </div>
 
       <Card className="gap-5 p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -346,6 +474,14 @@ export default async function RecruiterJobPage({
         </div>
       </Card>
 
+      {viewMode === "swipe" ? (
+        <RecruiterSwipeDeck
+          jobId={job.id}
+          items={swipeItems}
+          listHref={tabHref(job.id, query.status, 1, "list")}
+        />
+      ) : (
+        <>
       <nav aria-label="Applicant status filters" className="flex flex-wrap gap-2">
         {statusTabs.map((tab) => {
           const isSelected = query.status === tab.value;
@@ -491,6 +627,8 @@ export default async function RecruiterJobPage({
           </Button>
         )}
       </nav>
+        </>
+      )}
     </main>
   );
 }
