@@ -44,7 +44,8 @@ type ProfileMatchRow = Pick<
   | "created_at"
 >;
 
-type MatchBucket = "discover" | "saved" | "shortlisted";
+type MatchBucket = "discover" | "saved" | "shortlisted" | "rejected";
+type TalentMatchBucket = Exclude<MatchBucket, "rejected">;
 
 type MatchFacts = {
   departmentMatch: boolean;
@@ -137,7 +138,7 @@ async function getTalentMatches(
   db: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   limit: number,
-  bucket: MatchBucket,
+  bucket: TalentMatchBucket,
 ) {
   const { data: profile, error: profileError } = await db
     .from("profiles")
@@ -371,11 +372,16 @@ async function getTalentMatches(
       (left, right) =>
         right.card.matchScore - left.card.matchScore ||
         compareCreatedAtDescending(left.createdAt, right.createdAt),
-    )
-    .slice(0, limit)
-    .map(({ card }) => card);
+    );
+  const totalCount = rankedCards.length;
+  const cards = rankedCards.slice(0, limit).map(({ card }) => card);
 
-  return success({ role: "talent" as const, cards: rankedCards, nextCursor: null });
+  return success({
+    role: "talent" as const,
+    cards,
+    totalCount,
+    nextCursor: null,
+  });
 }
 
 async function getRecruiterMatches(
@@ -505,6 +511,9 @@ async function getRecruiterMatches(
           return false;
         }
         const dir = swipeDirectionByTalentId.get(profile.id);
+        if (bucket === "rejected") {
+          return dir === "left";
+        }
         if (bucket === "saved") {
           return dir === "up";
         }
@@ -618,13 +627,14 @@ async function getRecruiterMatches(
       (left, right) =>
         right.card.matchScore - left.card.matchScore ||
         compareCreatedAtDescending(left.createdAt, right.createdAt),
-    )
-    .slice(0, limit)
-    .map(({ card }) => card);
+    );
+  const totalCount = rankedCards.length;
+  const cards = rankedCards.slice(0, limit).map(({ card }) => card);
 
   return success({
     role: "recruiter" as const,
-    cards: rankedCards,
+    cards,
+    totalCount,
     nextCursor: null,
   });
 }
@@ -669,15 +679,14 @@ export async function GET(request: Request) {
       return failure(400, "Invalid limit");
     }
 
-    const parsedBucket = z
-      .enum(["discover", "saved", "shortlisted"])
-      .default("discover")
-      .safeParse(searchParams.get("bucket") ?? undefined);
-    if (!parsedBucket.success) {
-      return failure(400, "Invalid bucket");
-    }
-
     if (parsedRole.data === "talent") {
+      const parsedBucket = z
+        .enum(["discover", "saved", "shortlisted"])
+        .default("discover")
+        .safeParse(searchParams.get("bucket") ?? undefined);
+      if (!parsedBucket.success) {
+        return failure(400, "Invalid bucket");
+      }
       return await getTalentMatches(
         db,
         user.id,
@@ -687,6 +696,13 @@ export async function GET(request: Request) {
     }
     if (!jobId) {
       return failure(400, "jobId is required for recruiter matches");
+    }
+    const parsedBucket = z
+      .enum(["discover", "saved", "shortlisted", "rejected"])
+      .default("discover")
+      .safeParse(searchParams.get("bucket") ?? undefined);
+    if (!parsedBucket.success) {
+      return failure(400, "Invalid bucket");
     }
     return await getRecruiterMatches(
       db,
