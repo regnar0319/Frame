@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       application_notes: {
@@ -1736,6 +1761,102 @@ export type Database = {
           },
         ]
       }
+      project_payouts: {
+        Row: {
+          amount_inr: number | null
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string
+          crew_member_id: string
+          day_rate: number | null
+          days_worked: number | null
+          id: string
+          milestone_title: string | null
+          paid_at: string | null
+          payout_type: Database["public"]["Enums"]["payout_type"]
+          project_id: string
+          recruiter_id: string
+          released_at: string | null
+          status: Database["public"]["Enums"]["payout_status"]
+          total_inr: number | null
+          updated_at: string
+          work_dates: string[] | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_inr?: number | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by: string
+          crew_member_id: string
+          day_rate?: number | null
+          days_worked?: number | null
+          id?: string
+          milestone_title?: string | null
+          paid_at?: string | null
+          payout_type: Database["public"]["Enums"]["payout_type"]
+          project_id: string
+          recruiter_id: string
+          released_at?: string | null
+          status: Database["public"]["Enums"]["payout_status"]
+          total_inr?: never
+          updated_at?: string
+          work_dates?: string[] | null
+        }
+        Update: {
+          amount_inr?: number | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string
+          crew_member_id?: string
+          day_rate?: number | null
+          days_worked?: number | null
+          id?: string
+          milestone_title?: string | null
+          paid_at?: string | null
+          payout_type?: Database["public"]["Enums"]["payout_type"]
+          project_id?: string
+          recruiter_id?: string
+          released_at?: string | null
+          status?: Database["public"]["Enums"]["payout_status"]
+          total_inr?: never
+          updated_at?: string
+          work_dates?: string[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_payouts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_payouts_crew_member_id_fkey"
+            columns: ["crew_member_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_payouts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_payouts_recruiter_id_fkey"
+            columns: ["recruiter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_positions: {
         Row: {
           created_at: string | null
@@ -2194,6 +2315,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_project_payout: {
+        Args: {
+          p_project: string
+          p_roles?: Database["public"]["Enums"]["org_role"][]
+        }
+        Returns: boolean
+      }
       create_organization: {
         Args: {
           p_about?: string
@@ -2265,6 +2393,15 @@ export type Database = {
           years_experience: number
         }[]
       }
+      payout_summary: {
+        Args: { p_project?: string }
+        Returns: {
+          approved_wages: number
+          pending_release: number
+          total_paid: number
+          unpaid_daily_wages: number
+        }[]
+      }
       recruiter_stats: {
         Args: { p_org: string }
         Returns: {
@@ -2320,6 +2457,13 @@ export type Database = {
         Returns: number
       }
       start_conversation: { Args: { p_recipient: string }; Returns: string }
+      transition_payout: {
+        Args: {
+          p_id: string
+          p_to: Database["public"]["Enums"]["payout_status"]
+        }
+        Returns: undefined
+      }
       unread_conversations_count: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -2366,6 +2510,8 @@ export type Database = {
       org_verification_status: "pending" | "verified" | "rejected"
       pay_unit: "project" | "day" | "month" | "hour"
       payment_status: "created" | "authorized" | "paid" | "failed" | "refunded"
+      payout_status: "logged" | "approved" | "paid" | "pending" | "released"
+      payout_type: "daily_wage" | "post_project"
       position_status: "open" | "invited" | "confirmed"
       post_kind: "post" | "photo" | "video" | "behind_the_scenes" | "showreel"
       project_status:
@@ -2513,6 +2659,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       application_status: [
@@ -2557,6 +2706,8 @@ export const Constants = {
       org_verification_status: ["pending", "verified", "rejected"],
       pay_unit: ["project", "day", "month", "hour"],
       payment_status: ["created", "authorized", "paid", "failed", "refunded"],
+      payout_status: ["logged", "approved", "paid", "pending", "released"],
+      payout_type: ["daily_wage", "post_project"],
       position_status: ["open", "invited", "confirmed"],
       post_kind: ["post", "photo", "video", "behind_the_scenes", "showreel"],
       project_status: [
