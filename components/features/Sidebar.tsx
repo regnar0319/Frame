@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bookmark,
   Briefcase,
   Building2,
   Compass,
@@ -60,6 +61,13 @@ export const NAV_ITEMS: NavItemConfig[] = [
     href: "/opportunities",
     icon: Briefcase,
     isPrimaryTab: true,
+  },
+  {
+    label: "Saved",
+    mobileTabLabel: "Saved",
+    href: "/saved",
+    icon: Bookmark,
+    isPrimaryTab: false,
   },
   {
     label: "Messages",

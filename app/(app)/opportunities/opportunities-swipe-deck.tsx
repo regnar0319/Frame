@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { formatPay } from "@/components/features/JobDetail";
 import { SwipeDeck } from "@/components/features/swipe/SwipeDeck";
 import type {
@@ -9,9 +10,11 @@ import type {
   TalentSwipeItem,
 } from "@/components/features/swipe/types";
 import type { Database } from "@/types/database";
+import type { OpportunitiesTab } from "./opportunities-tabs";
 
 interface OpportunitiesSwipeDeckProps {
   items: SwipeDeckItem[];
+  activeTab: OpportunitiesTab;
   listHref: string;
   isMock: boolean;
   viewerName?: string;
@@ -22,6 +25,7 @@ interface ApiTalentMatchCard {
   id: string;
   title: string;
   organizationName: string | null;
+  verifiedProductionHouse?: boolean;
   department: string | null;
   payRange: { min: number | null; max: number | null };
   payUnit: Database["public"]["Enums"]["pay_unit"] | null;
@@ -35,17 +39,22 @@ interface ApiTalentMatchCard {
   };
   matchScore: number;
   whyYouMatch: string[];
+  applicationStatus?: string | null;
 }
 
 export function OpportunitiesSwipeDeck({
   items: initialItems,
+  activeTab,
   listHref,
   isMock,
   viewerName,
   viewerAvatarUrl,
 }: OpportunitiesSwipeDeckProps) {
+  const router = useRouter();
   const [deckItems, setDeckItems] = React.useState<SwipeDeckItem[]>(initialItems);
   const [loading, setLoading] = React.useState(!isMock);
+
+  const bucket = activeTab === "applied" ? "shortlisted" : activeTab;
 
   React.useEffect(() => {
     if (isMock) return;
@@ -60,9 +69,10 @@ export function OpportunitiesSwipeDeck({
 
     async function loadMatches() {
       try {
-        const res = await fetch("/api/v1/matches?role=talent&limit=20", {
-          cache: "no-store",
-        });
+        const res = await fetch(
+          `/api/v1/matches?role=talent&bucket=${bucket}&limit=20`,
+          { cache: "no-store" },
+        );
         if (!res.ok) {
           return;
         }
@@ -104,7 +114,10 @@ export function OpportunitiesSwipeDeck({
               existing?.organizationName ??
               "Production House",
             organizationSlug: existing?.organizationSlug ?? null,
-            organizationVerified: existing?.organizationVerified ?? false,
+            organizationVerified:
+              card.verifiedProductionHouse ??
+              existing?.organizationVerified ??
+              false,
             organizationOwnerId: existing?.organizationOwnerId ?? null,
             locationLabel: existing?.locationLabel ?? "India",
             durationLabel:
@@ -112,7 +125,8 @@ export function OpportunitiesSwipeDeck({
               existing?.durationLabel ??
               null,
             payLabel,
-            skills: existing?.skills ?? (card.department ? [card.department] : []),
+            skills:
+              existing?.skills ?? (card.department ? [card.department] : []),
             description: existing?.description ?? null,
             matchScore: card.matchScore,
             matchReasons: card.whyYouMatch.map((label, idx) => ({
@@ -127,7 +141,9 @@ export function OpportunitiesSwipeDeck({
                   message: `${card.eligibility.currentCredits}/${card.eligibility.requiredCredits} short films completed to unlock full-time jobs`,
                 }
               : null,
-            alreadyApplied: existing?.alreadyApplied ?? false,
+            alreadyApplied:
+              Boolean(card.applicationStatus) ||
+              (existing?.alreadyApplied ?? false),
           };
         });
 
@@ -145,7 +161,7 @@ export function OpportunitiesSwipeDeck({
     return () => {
       active = false;
     };
-  }, [initialItems, isMock]);
+  }, [bucket, initialItems, isMock]);
 
   async function handleSwipe(item: SwipeDeckItem, direction: SwipeDirection) {
     if (item.kind !== "talent" || isMock) {
@@ -171,52 +187,11 @@ export function OpportunitiesSwipeDeck({
       const swipeJson = (await swipeRes.json().catch(() => null)) as {
         data?: { matched?: boolean; conversationId?: string | null };
       } | null;
+      router.refresh();
       return {
         matched: Boolean(swipeJson?.data?.matched),
         conversationId: swipeJson?.data?.conversationId ?? null,
       };
-    }
-
-    // Fallback while /api/v1/swipes is pending (404)
-    if (swipeRes.status === 404) {
-      if (direction === "up") {
-        const res = await fetch("/api/v1/bookmarks", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            targetType: "job",
-            targetId: item.jobId,
-          }),
-        });
-        if (res.status === 401) {
-          throw new Error("Please sign in to save opportunities.");
-        }
-        if (!res.ok) {
-          const payload = (await res.json().catch(() => null)) as {
-            error?: string;
-          } | null;
-          throw new Error(payload?.error || "Could not save opportunity.");
-        }
-        return;
-      }
-
-      if (direction === "right" && !item.alreadyApplied) {
-        const res = await fetch(`/api/v1/jobs/${item.jobId}/apply`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
-        });
-        if (res.status === 401) {
-          throw new Error("Please sign in to apply to opportunities.");
-        }
-        if (!res.ok && res.status !== 409) {
-          const payload = (await res.json().catch(() => null)) as {
-            error?: string;
-          } | null;
-          throw new Error(payload?.error || "Could not submit application.");
-        }
-      }
-      return;
     }
 
     const errJson = (await swipeRes.json().catch(() => null)) as {
@@ -239,6 +214,7 @@ export function OpportunitiesSwipeDeck({
 
   return (
     <SwipeDeck
+      key={activeTab}
       items={deckItems}
       mode="talent"
       headline="Your next credit could be one swipe away."

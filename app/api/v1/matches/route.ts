@@ -44,6 +44,8 @@ type ProfileMatchRow = Pick<
   | "created_at"
 >;
 
+type MatchBucket = "discover" | "saved" | "shortlisted";
+
 type MatchFacts = {
   departmentMatch: boolean;
   availabilityCompatible: boolean;
@@ -135,6 +137,7 @@ async function getTalentMatches(
   db: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   limit: number,
+  bucket: MatchBucket,
 ) {
   const { data: profile, error: profileError } = await db
     .from("profiles")
@@ -192,14 +195,14 @@ async function getTalentMatches(
     if (page.length < PAGE_SIZE) break;
   }
 
-  const swipedJobIds = new Set<string>();
+  const swipeDirectionByJobId = new Map<string, string>();
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await db
       .from("swipes")
-      .select("target_id")
+      .select("target_id, direction")
       .eq("swiper_id", userId)
       .eq("target_type", "job")
-      .in("direction", ["left", "right"])
+      .in("direction", ["left", "up", "right"])
       .order("id", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) {
@@ -207,9 +210,50 @@ async function getTalentMatches(
     }
     const page = data ?? [];
     for (const swipe of page) {
-      swipedJobIds.add(swipe.target_id);
+      swipeDirectionByJobId.set(swipe.target_id, swipe.direction);
     }
     if (page.length < PAGE_SIZE) break;
+  }
+
+  const applicationStatusByJobId = new Map<string, string | null>();
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await db
+      .from("job_applications")
+      .select("job_id, status")
+      .eq("applicant_id", userId)
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) {
+      return failure(500, "Could not load matches");
+    }
+    const page = data ?? [];
+    for (const app of page) {
+      if (app.status !== "withdrawn") {
+        applicationStatusByJobId.set(app.job_id, app.status);
+      }
+    }
+    if (page.length < PAGE_SIZE) break;
+  }
+
+  const bookmarkedJobIds = new Set<string>();
+  if (bucket === "saved") {
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await db
+        .from("bookmarks")
+        .select("target_id")
+        .eq("user_id", userId)
+        .eq("target_type", "job")
+        .order("target_id", { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+      if (error) {
+        return failure(500, "Could not load matches");
+      }
+      const page = data ?? [];
+      for (const b of page) {
+        bookmarkedJobIds.add(b.target_id);
+      }
+      if (page.length < PAGE_SIZE) break;
+    }
   }
 
   const organizationIds = [...new Set(jobs.map((job) => job.organization_id))];
@@ -254,7 +298,20 @@ async function getTalentMatches(
   }
 
   const rankedCards = jobs
-    .filter((job) => !swipedJobIds.has(job.id))
+    .filter((job) => {
+      const dir = swipeDirectionByJobId.get(job.id);
+      const hasApp = applicationStatusByJobId.has(job.id);
+      if (bucket === "saved") {
+        return (
+          dir === "up" ||
+          (bookmarkedJobIds.has(job.id) && dir === undefined && !hasApp)
+        );
+      }
+      if (bucket === "shortlisted") {
+        return dir === "right" || hasApp;
+      }
+      return dir === undefined && !hasApp;
+    })
     .map((job) => {
       const departmentMatch =
         job.department_id !== null &&
@@ -306,6 +363,7 @@ async function getTalentMatches(
           },
           matchScore: getMatchScore(facts),
           whyYouMatch: getWhyYouMatch(facts),
+          applicationStatus: applicationStatusByJobId.get(job.id) ?? null,
         },
       };
     })
@@ -325,6 +383,7 @@ async function getRecruiterMatches(
   userId: string,
   jobId: string,
   limit: number,
+  bucket: MatchBucket,
 ) {
   const { data: job, error: jobError } = await db
     .from("jobs")
@@ -384,15 +443,15 @@ async function getRecruiterMatches(
     if (page.length < PAGE_SIZE) break;
   }
 
-  const swipedTalentIds = new Set<string>();
+  const swipeDirectionByTalentId = new Map<string, string>();
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await db
       .from("swipes")
-      .select("target_id")
+      .select("target_id, direction")
       .eq("swiper_id", userId)
       .eq("target_type", "talent")
       .eq("job_id", jobId)
-      .in("direction", ["left", "right"])
+      .in("direction", ["left", "up", "right"])
       .order("id", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) {
@@ -400,9 +459,30 @@ async function getRecruiterMatches(
     }
     const page = data ?? [];
     for (const swipe of page) {
-      swipedTalentIds.add(swipe.target_id);
+      swipeDirectionByTalentId.set(swipe.target_id, swipe.direction);
     }
     if (page.length < PAGE_SIZE) break;
+  }
+
+  const shortlistedTalentIds = new Set<string>();
+  if (bucket === "shortlisted") {
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await db
+        .from("job_applications")
+        .select("applicant_id")
+        .eq("job_id", jobId)
+        .eq("status", "shortlisted")
+        .order("id", { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+      if (error) {
+        return failure(500, "Could not load matches");
+      }
+      const page = data ?? [];
+      for (const app of page) {
+        shortlistedTalentIds.add(app.applicant_id);
+      }
+      if (page.length < PAGE_SIZE) break;
+    }
   }
 
   const profiles: ProfileMatchRow[] = [];
@@ -420,12 +500,19 @@ async function getRecruiterMatches(
     }
     const page = data ?? [];
     profiles.push(
-      ...page.filter(
-        (profile) =>
-          profile.id !== userId &&
-          !organizationMemberIds.has(profile.id) &&
-          !swipedTalentIds.has(profile.id),
-      ),
+      ...page.filter((profile) => {
+        if (profile.id === userId || organizationMemberIds.has(profile.id)) {
+          return false;
+        }
+        const dir = swipeDirectionByTalentId.get(profile.id);
+        if (bucket === "saved") {
+          return dir === "up";
+        }
+        if (bucket === "shortlisted") {
+          return dir === "right" || shortlistedTalentIds.has(profile.id);
+        }
+        return dir === undefined;
+      }),
     );
     if (page.length < PAGE_SIZE) break;
   }
@@ -582,8 +669,21 @@ export async function GET(request: Request) {
       return failure(400, "Invalid limit");
     }
 
+    const parsedBucket = z
+      .enum(["discover", "saved", "shortlisted"])
+      .default("discover")
+      .safeParse(searchParams.get("bucket") ?? undefined);
+    if (!parsedBucket.success) {
+      return failure(400, "Invalid bucket");
+    }
+
     if (parsedRole.data === "talent") {
-      return await getTalentMatches(db, user.id, parsedLimit.data);
+      return await getTalentMatches(
+        db,
+        user.id,
+        parsedLimit.data,
+        parsedBucket.data,
+      );
     }
     if (!jobId) {
       return failure(400, "jobId is required for recruiter matches");
@@ -593,6 +693,7 @@ export async function GET(request: Request) {
       user.id,
       jobId,
       parsedLimit.data,
+      parsedBucket.data,
     );
   } catch {
     return failure(500, "Could not load matches");
