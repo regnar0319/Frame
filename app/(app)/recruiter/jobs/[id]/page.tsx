@@ -53,6 +53,16 @@ type ApplicantProfile = Pick<
   | "is_verified"
 >;
 
+type ApplicationNote = Pick<
+  Database["public"]["Tables"]["application_notes"]["Row"],
+  "id" | "application_id" | "author_id" | "body" | "created_at"
+> & {
+  profiles: Pick<
+    Database["public"]["Tables"]["profiles"]["Row"],
+    "full_name"
+  > | null;
+};
+
 const statusTabs = [
   { value: undefined, label: "All" },
   { value: "submitted", label: "Submitted" },
@@ -272,6 +282,28 @@ export default async function RecruiterJobPage({
     ? counts.get(query.status) ?? 0
     : totalCount;
   const applications = applicantResult.data ?? [];
+  const { data: notes, error: notesError } =
+    applications.length > 0
+      ? await supabase
+          .from("application_notes")
+          .select(
+            "id, application_id, author_id, body, created_at, profiles!application_notes_author_id_fkey(full_name)",
+          )
+          .in(
+            "application_id",
+            applications.map((application) => application.id),
+          )
+          .order("created_at", { ascending: true })
+      : { data: [], error: null };
+  if (notesError) {
+    throw new Error(notesError.message);
+  }
+  const notesByApplication = new Map<string, ApplicationNote[]>();
+  for (const note of notes) {
+    const applicationNotes = notesByApplication.get(note.application_id) ?? [];
+    applicationNotes.push(note);
+    notesByApplication.set(note.application_id, applicationNotes);
+  }
   const workLocation = [
     job.city,
     workModeLabel(job.work_mode),
@@ -429,7 +461,8 @@ export default async function RecruiterJobPage({
                   applicationId={application.id}
                   status={application.status}
                   interviewAt={application.interview_at}
-                  recruiterNote={null}
+                  notes={notesByApplication.get(application.id) ?? []}
+                  currentUserId={user.id}
                 />
               </Card>
             );

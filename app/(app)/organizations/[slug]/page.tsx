@@ -4,12 +4,41 @@ import { notFound } from "next/navigation";
 import { ArrowRight, ExternalLink, MapPin } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { formatPay } from "@/components/features/JobDetail";
+import VerifiedProductionHouseBadge from "@/components/features/VerifiedProductionHouseBadge";
 import { RatingStars } from "@/components/features/RatingStars";
 import { ReviewForm } from "@/components/features/ReviewForm";
 import { createClient } from "@/lib/supabase/server";
+import type { Row } from "@/lib/queries";
 
-interface OrganizationPageProps {
+type PageProps = {
   params: Promise<{ slug: string }>;
+};
+
+type OrganizationJob = Pick<
+  Row<"jobs">,
+  | "id"
+  | "title"
+  | "city"
+  | "work_mode"
+  | "compensation"
+  | "pay_min"
+  | "pay_max"
+  | "pay_unit"
+>;
+
+function workModeLabel(workMode: OrganizationJob["work_mode"]) {
+  switch (workMode) {
+    case "on_set":
+      return "On set";
+    case "hybrid":
+      return "Hybrid";
+    case "remote":
+      return "Remote";
+    default:
+      return null;
+  }
 }
 
 function getInitials(name: string): string {
@@ -35,34 +64,45 @@ function formatDate(dateStr: string): string {
 
 export async function generateMetadata({
   params,
-}: OrganizationPageProps): Promise<Metadata> {
+}: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const supabase = await createClient();
-  const { data: org } = await supabase
+  const { data: organization, error } = await supabase
     .from("organizations")
     .select("name")
     .eq("slug", slug)
     .maybeSingle();
 
+  if (error) {
+    throw new Error(error.message);
+  }
+
   return {
-    title: org ? org.name : "Production House",
+    title: organization?.name ?? "Production House",
   };
 }
 
-export default async function OrganizationPage({
-  params,
-}: OrganizationPageProps) {
+export default async function OrganizationPage({ params }: PageProps) {
   const { slug } = await params;
   const supabase = await createClient();
 
   const [orgResult, authResult] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id, name, slug, logo_url, about, website, city, state, is_verified")
+      .select(
+        "id, name, slug, logo_url, about, website, city, state, is_verified",
+      )
       .eq("slug", slug)
       .maybeSingle(),
     supabase.auth.getUser(),
   ]);
+
+  if (orgResult.error) {
+    throw new Error(orgResult.error.message);
+  }
+  if (authResult.error) {
+    throw new Error(authResult.error.message);
+  }
 
   const org = orgResult.data;
   if (!org) {
@@ -70,6 +110,22 @@ export default async function OrganizationPage({
   }
 
   const user = authResult.data.user;
+  let canRequestVerification = false;
+  if (user && !org.is_verified) {
+    const { data: membership, error: membershipError } = await supabase
+      .from("organization_members")
+      .select("role")
+      .eq("organization_id", org.id)
+      .eq("profile_id", user.id)
+      .maybeSingle();
+
+    if (membershipError) {
+      throw new Error(membershipError.message);
+    }
+
+    canRequestVerification =
+      membership?.role === "owner" || membership?.role === "admin";
+  }
 
   const [reviewsRes, jobsRes, projectsRes] = await Promise.all([
     supabase
@@ -96,11 +152,13 @@ export default async function OrganizationPage({
       .order("created_at", { ascending: false }),
     supabase
       .from("jobs")
-      .select("id, title, city, work_mode, compensation")
+        .select(
+          "id, title, city, work_mode, compensation, pay_min, pay_max, pay_unit",
+        )
       .eq("organization_id", org.id)
       .eq("status", "open")
       .order("created_at", { ascending: false })
-      .limit(6),
+        .limit(10),
     supabase
       .from("projects")
       .select("id, title, type, city, state, status")
@@ -109,6 +167,10 @@ export default async function OrganizationPage({
       .order("created_at", { ascending: false })
       .limit(6),
   ]);
+
+  if (jobsRes.error) {
+    throw new Error(jobsRes.error.message);
+  }
 
   const reviews = (reviewsRes.data ?? []).map((row) => {
     const reviewer = Array.isArray(row.reviewer)
@@ -168,7 +230,7 @@ export default async function OrganizationPage({
     user && reviews.some((r) => r.reviewerId === user.id),
   );
   const location = [org.city, org.state].filter(Boolean).join(", ");
-  const openJobs = jobsRes.data ?? [];
+  const openJobs: OrganizationJob[] = jobsRes.data ?? [];
   const publishedProjects = projectsRes.data ?? [];
 
   return (
@@ -194,6 +256,7 @@ export default async function OrganizationPage({
                 <h1 className="text-h1 font-semibold tracking-tight text-accent-foreground">
                   {org.name}
                 </h1>
+                {org.is_verified && <VerifiedProductionHouseBadge />}
               </div>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-accent-foreground/90">
@@ -231,6 +294,21 @@ export default async function OrganizationPage({
           </p>
         )}
       </header>
+
+      {canRequestVerification && (
+        <Card className="gap-3 rounded-card border border-line bg-pill p-6 text-ink">
+          <h2 className="text-title font-semibold text-ink">Get verified</h2>
+          <p className="text-body text-muted">
+            Verified studios earn a Verified Production House badge on their
+            opportunities.
+          </p>
+          <Button asChild variant="secondary" className="w-fit">
+            <Link href={`/organizations/${org.slug}/verify`}>
+              Request verification →
+            </Link>
+          </Button>
+        </Card>
+      )}
 
       {/* Rating Breakdown Summary */}
       <section
@@ -285,20 +363,34 @@ export default async function OrganizationPage({
                 Open opportunities ({openJobs.length})
               </h2>
               <ul className="space-y-2">
-                {openJobs.map((job) => (
-                  <li key={job.id}>
-                    <Link
-                      href={`/opportunities?job=${job.id}`}
-                      className="flex items-center justify-between rounded-control border border-line bg-canvas px-3.5 py-2.5 text-body font-medium text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    >
-                      <span className="truncate">{job.title}</span>
-                      <ArrowRight
-                        className="size-4 shrink-0 text-muted"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                ))}
+                {openJobs.map((job) => {
+                  const details = [job.city, workModeLabel(job.work_mode)]
+                    .filter((value): value is string => Boolean(value))
+                    .join(" · ");
+
+                  return (
+                    <li key={job.id}>
+                      <Link
+                        href={`/opportunities?job=${job.id}`}
+                        className="flex items-center justify-between gap-3 rounded-control border border-line bg-canvas px-3.5 py-2.5 text-body font-medium text-ink transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{job.title}</span>
+                          <span className="mt-1 block text-meta text-muted">
+                            {details || "Location not listed"}
+                          </span>
+                          <span className="mt-1 block text-meta text-ink">
+                            {formatPay(job)}
+                          </span>
+                        </span>
+                        <ArrowRight
+                          className="size-4 shrink-0 text-muted"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { BadgeCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import VerifiedProductionHouseBadge from "@/components/features/VerifiedProductionHouseBadge";
 import { RatingStars } from "@/components/features/RatingStars";
 import { formatPay, type JobWithRelations } from "./JobDetail";
 
@@ -56,16 +56,14 @@ export default function JobListItem({
           {job.title}
         </h2>
         <p
-          className={`flex items-center gap-1 text-body ${
+          className={`flex flex-wrap items-center gap-x-1 gap-y-1 text-body ${
             selected ? "text-accent-foreground" : "text-ink"
           }`}
         >
-          <span>{job.organization?.name}</span>
+          <span className="min-w-0 break-words">{job.organization?.name}</span>
           {job.organization?.is_verified && (
-            <BadgeCheck
-              aria-label="Verified organization"
-              role="img"
-              className="size-4 shrink-0"
+            <VerifiedProductionHouseBadge
+              tone={selected ? "inverse" : "default"}
             />
           )}
         </p>

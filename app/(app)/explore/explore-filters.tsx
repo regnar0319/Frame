@@ -97,8 +97,17 @@ export default function ExploreFilters({
           onChange={(event) => setQuery(event.currentTarget.value)}
           className="border-0 px-0"
         />
-        <Button type="button" variant="ghost" size="sm" className="shrink-0">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled
+          aria-disabled="true"
+          title="Coming soon"
+          className="shrink-0"
+        >
           Save search ♡
+          <span className="text-meta text-muted">Coming soon</span>
         </Button>
       </section>
 
