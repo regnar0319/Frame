@@ -14,6 +14,10 @@ import JobListItem from "@/components/features/JobListItem";
 import { ViewModeToggle } from "@/components/features/swipe/ViewModeToggle";
 import type { TalentSwipeItem } from "@/components/features/swipe/types";
 import { OpportunitiesSwipeDeck } from "./opportunities-swipe-deck";
+import {
+  OpportunitiesTabs,
+  type OpportunitiesTab,
+} from "./opportunities-tabs";
 import OpportunitiesFilters, {
   type OpportunityFilters,
 } from "./opportunities-filters";
@@ -65,6 +69,7 @@ const searchParamsSchema = z.object({
     .catch(undefined),
   job: z.string().uuid().optional().catch(undefined),
   view: z.enum(["list", "swipe"]).optional().catch(undefined),
+  tab: z.enum(["discover", "saved", "applied"]).optional().catch(undefined),
 });
 
 type PageProps = {
@@ -279,8 +284,6 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
     ? mockJobs
     : (result.data ?? []);
   const totalCount = useMock ? mockJobs.length : (result.count ?? 0);
-  const selectedJob =
-    jobs.find((job) => job.id === filters.job) ?? jobs[0] ?? null;
 
   // Single batched query for organization ratings across all visible jobs
   const orgRatingsMap = new Map<string, { average: number; count: number }>();
@@ -320,6 +323,7 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   }
 
   const viewMode = parsed.view === "swipe" ? "swipe" : "list";
+  const activeTab: OpportunitiesTab = parsed.tab ?? "discover";
 
   let initialApplied = false;
   let verifiedCredits = 0;
@@ -327,82 +331,122 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
   let viewerName = "You";
   let viewerAvatarUrl: string | null = null;
   const appliedJobIds = new Set<string>();
+  const savedJobIds = new Set<string>();
+  const passedJobIds = new Set<string>();
 
   if (!useMock) {
     const {
       data: { user },
     } = await db.auth.getUser();
     if (user) {
-      isLockedBehindCredits = Boolean(
-        selectedJob &&
-          (selectedJob.engagement === "full_time" ||
-            ((selectedJob.engagement === "contract" ||
-              selectedJob.engagement === "freelance") &&
-              selectedJob.compensation === "paid")),
+      const [creditsRes, profileRes, appsRes, swipesRes, bookmarksRes] =
+        await Promise.all([
+          db
+            .from("project_credits")
+            .select("*", { count: "exact", head: true })
+            .eq("profile_id", user.id)
+            .eq("status", "verified"),
+          db
+            .from("profiles")
+            .select("full_name, avatar_url")
+            .eq("id", user.id)
+            .maybeSingle(),
+          jobs.length > 0
+            ? db
+                .from("job_applications")
+                .select("job_id, status")
+                .eq("applicant_id", user.id)
+                .in(
+                  "job_id",
+                  jobs.map((j) => j.id),
+                )
+            : Promise.resolve({ data: [], error: null }),
+          db
+            .from("swipes")
+            .select("target_id, direction")
+            .eq("swiper_id", user.id)
+            .eq("target_type", "job"),
+          db
+            .from("bookmarks")
+            .select("target_id")
+            .eq("user_id", user.id)
+            .eq("target_type", "job"),
+        ]);
+
+      if (!creditsRes.error) {
+        verifiedCredits = creditsRes.count ?? 0;
+      }
+      if (profileRes.data) {
+        viewerName = profileRes.data.full_name;
+        viewerAvatarUrl = profileRes.data.avatar_url;
+      }
+
+      const swipeDirByJob = new Map<string, string>();
+      for (const s of swipesRes.data ?? []) {
+        swipeDirByJob.set(s.target_id, s.direction);
+        if (s.direction === "left") {
+          passedJobIds.add(s.target_id);
+        } else if (s.direction === "right") {
+          appliedJobIds.add(s.target_id);
+        }
+      }
+
+      for (const app of appsRes.data ?? []) {
+        if (app.status !== "withdrawn") {
+          appliedJobIds.add(app.job_id);
+        }
+      }
+
+      const bookmarkedIds = new Set(
+        (bookmarksRes.data ?? []).map((b) => b.target_id),
       );
-      if (isLockedBehindCredits || viewMode === "swipe") {
-        try {
-          const [creditsRes, profileRes] = await Promise.all([
-            db
-              .from("project_credits")
-              .select("*", { count: "exact", head: true })
-              .eq("profile_id", user.id)
-              .eq("status", "verified"),
-            db
-              .from("profiles")
-              .select("full_name, avatar_url")
-              .eq("id", user.id)
-              .maybeSingle(),
-          ]);
-          if (!creditsRes.error) {
-            verifiedCredits = creditsRes.count ?? 0;
-          }
-          if (profileRes.data) {
-            viewerName = profileRes.data.full_name;
-            viewerAvatarUrl = profileRes.data.avatar_url;
-          }
-        } catch {
-          verifiedCredits = 0;
-        }
-      }
 
-      if (selectedJob) {
-        const { data: application, error } = await db
-          .from("job_applications")
-          .select("id, status")
-          .eq("job_id", selectedJob.id)
-          .eq("applicant_id", user.id)
-          .maybeSingle();
-        if (error) {
-          throw new Error(error.message);
-        }
-        initialApplied = Boolean(
-          application && application.status !== "withdrawn",
-        );
-      }
-
-      if (viewMode === "swipe" && jobs.length > 0) {
-        const { data: apps } = await db
-          .from("job_applications")
-          .select("job_id, status")
-          .eq("applicant_id", user.id)
-          .in(
-            "job_id",
-            jobs.map((j) => j.id),
-          );
-        for (const app of apps ?? []) {
-          if (app.status !== "withdrawn") {
-            appliedJobIds.add(app.job_id);
-          }
+      for (const j of jobs) {
+        const dir = swipeDirByJob.get(j.id);
+        const isApplied = appliedJobIds.has(j.id);
+        if (
+          dir === "up" ||
+          (bookmarkedIds.has(j.id) && dir === undefined && !isApplied)
+        ) {
+          savedJobIds.add(j.id);
         }
       }
     }
+  }
+
+  const discoverJobs = jobs.filter(
+    (j) =>
+      !appliedJobIds.has(j.id) &&
+      !savedJobIds.has(j.id) &&
+      !passedJobIds.has(j.id),
+  );
+  const savedJobs = jobs.filter((j) => savedJobIds.has(j.id));
+  const appliedJobs = jobs.filter((j) => appliedJobIds.has(j.id));
+
+  const visibleJobs =
+    activeTab === "saved"
+      ? savedJobs
+      : activeTab === "applied"
+        ? appliedJobs
+        : discoverJobs;
+
+  const activeSelectedJob =
+    visibleJobs.find((job) => job.id === filters.job) ?? visibleJobs[0] ?? null;
+
+  if (activeSelectedJob && !useMock) {
+    isLockedBehindCredits =
+      activeSelectedJob.engagement === "full_time" ||
+      ((activeSelectedJob.engagement === "contract" ||
+        activeSelectedJob.engagement === "freelance") &&
+        activeSelectedJob.compensation === "paid");
+    initialApplied = appliedJobIds.has(activeSelectedJob.id);
   }
 
   function makeHref(options: {
     page?: number;
     job?: string;
     view?: "list" | "swipe";
+    tab?: OpportunitiesTab;
   }) {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
@@ -424,13 +468,15 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
     if (options.job) params.set("job", options.job);
     const targetView = options.view ?? viewMode;
     if (targetView === "swipe") params.set("view", "swipe");
+    const targetTab = options.tab ?? activeTab;
+    if (targetTab !== "discover") params.set("tab", targetTab);
     const queryString = params.toString();
     return queryString ? `/opportunities?${queryString}` : "/opportunities";
   }
 
   const swipeItems: TalentSwipeItem[] =
     viewMode === "swipe"
-      ? jobs.map((job, index) => {
+      ? visibleJobs.map((job, index) => {
           const isFullTimeLocked =
             job.engagement === "full_time" && verifiedCredits < 5;
           const workLabel =
@@ -533,6 +579,20 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
         </div>
       </header>
 
+      <OpportunitiesTabs
+        activeTab={activeTab}
+        counts={{
+          discover: discoverJobs.length,
+          saved: savedJobs.length,
+          applied: appliedJobs.length,
+        }}
+        hrefs={{
+          discover: makeHref({ tab: "discover", page: 1 }),
+          saved: makeHref({ tab: "saved", page: 1 }),
+          applied: makeHref({ tab: "applied", page: 1 }),
+        }}
+      />
+
       <OpportunitiesFilters
         key={filters.q ?? ""}
         departments={departments}
@@ -542,6 +602,7 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
       {viewMode === "swipe" ? (
         <OpportunitiesSwipeDeck
           items={swipeItems}
+          activeTab={activeTab}
           listHref={makeHref({ view: "list" })}
           isMock={useMock}
           viewerName={viewerName}
@@ -551,12 +612,12 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <section aria-label="Job opportunities" className="space-y-4">
           <div className="space-y-3">
-            {jobs.map((job) => (
+            {visibleJobs.map((job) => (
               <JobListItem
                 key={job.id}
                 href={makeHref({ job: job.id })}
                 job={job}
-                selected={selectedJob?.id === job.id}
+                selected={activeSelectedJob?.id === job.id}
                 orgRating={
                   job.organization_id
                     ? (orgRatingsMap.get(job.organization_id) ?? null)
@@ -565,7 +626,7 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
               />
             ))}
           </div>
-          {jobs.length > 0 && (
+          {visibleJobs.length > 0 && (
             <nav
               aria-label="Opportunity pages"
               className="flex justify-between"
@@ -591,18 +652,18 @@ export default async function OpportunitiesPage({ searchParams }: PageProps) {
         </section>
 
         <section aria-label="Selected opportunity">
-          {selectedJob ? (
+          {activeSelectedJob ? (
             <JobEligibilityProvider
               isLocked={isLockedBehindCredits}
               verifiedCredits={verifiedCredits}
             >
               <JobDetail
-                job={selectedJob}
+                job={activeSelectedJob}
                 initialApplied={initialApplied}
                 isMock={useMock}
                 orgRating={
-                  selectedJob.organization_id
-                    ? (orgRatingsMap.get(selectedJob.organization_id) ?? null)
+                  activeSelectedJob.organization_id
+                    ? (orgRatingsMap.get(activeSelectedJob.organization_id) ?? null)
                     : null
                 }
               />

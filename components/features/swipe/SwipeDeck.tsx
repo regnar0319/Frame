@@ -42,8 +42,8 @@ interface SwipeDeckProps {
   ) => Promise<{ matched?: boolean; conversationId?: string | null } | void>;
 }
 
-const SWIPE_THRESHOLD_X = 95;
-const SWIPE_THRESHOLD_Y = -85;
+const SWIPE_THRESHOLD_X = 100;
+const SWIPE_THRESHOLD_Y = -90;
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -202,12 +202,16 @@ export function SwipeDeck({
     if (!isDragging) return;
     event.currentTarget.releasePointerCapture(event.pointerId);
 
-    if (dragOffset.x <= -SWIPE_THRESHOLD_X) {
-      void triggerSwipe("left");
+    // Evaluate upward swipe first so diagonal upward drags trigger "up" cleanly
+    if (
+      dragOffset.y <= SWIPE_THRESHOLD_Y &&
+      Math.abs(dragOffset.y) > Math.abs(dragOffset.x)
+    ) {
+      void triggerSwipe("up");
       return;
     }
-    if (dragOffset.y <= SWIPE_THRESHOLD_Y) {
-      void triggerSwipe("up");
+    if (dragOffset.x <= -SWIPE_THRESHOLD_X) {
+      void triggerSwipe("left");
       return;
     }
     if (dragOffset.x >= SWIPE_THRESHOLD_X && !isLocked) {
@@ -226,14 +230,14 @@ export function SwipeDeck({
     setFeedbackToast(null);
   }
 
-  // Stamp feedback while dragging
+  // Stamp feedback while dragging (upward prioritized over diagonal)
   const activeStamp =
-    dragOffset.x <= -45
-      ? "PASS"
-      : dragOffset.y <= -45
-        ? "SAVE"
+    dragOffset.y <= -45 && Math.abs(dragOffset.y) > Math.abs(dragOffset.x)
+      ? "SAVED"
+      : dragOffset.x <= -45
+        ? "PASS"
         : dragOffset.x >= 45 && !isLocked
-          ? rightActionLabel.toUpperCase()
+          ? "ACCEPT"
           : null;
 
   const progressPercent =
@@ -341,7 +345,7 @@ export function SwipeDeck({
                 transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) rotate(${dragOffset.x * 0.03}deg)`,
               }}
               className={cn(
-                "relative flex flex-1 select-none flex-col justify-between overflow-hidden rounded-card border border-line bg-card text-ink",
+                "relative flex flex-1 touch-none select-none flex-col justify-between overflow-hidden rounded-card border border-line bg-card text-ink",
                 isDragging
                   ? "cursor-grabbing transition-none"
                   : "cursor-grab transition-transform duration-200",

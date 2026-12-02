@@ -417,6 +417,18 @@ export async function POST(request: Request) {
         }
       }
 
+      if (swipe.direction === "left" && swipe.targetType === "job") {
+        const { error } = await db
+          .from("bookmarks")
+          .delete()
+          .eq("user_id", user.id)
+          .eq("target_type", "job")
+          .eq("target_id", swipe.targetId);
+        if (error) {
+          return failure(error.code === "42501" ? 403 : 500, "Could not update bookmark");
+        }
+      }
+
       return success({ direction: swipe.direction, matched: false });
     }
 
