@@ -211,7 +211,7 @@ export async function POST(request: NextRequest) {
     ...post,
     author: authorRes.data ?? {
       id: user.id,
-      full_name: "Crewline member",
+      full_name: "CineFile member",
       username: "member",
       avatar_url: null,
       headline: null,

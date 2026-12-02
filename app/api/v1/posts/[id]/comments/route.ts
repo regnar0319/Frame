@@ -77,7 +77,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     ...comment,
     author: authorMap.get(comment.author_id) ?? {
       id: comment.author_id,
-      full_name: "Crewline member",
+      full_name: "CineFile member",
       username: "member",
       avatar_url: null,
       primary_role: null,
@@ -157,7 +157,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
         ...comment,
         author: author ?? {
           id: user.id,
-          full_name: "Crewline member",
+          full_name: "CineFile member",
           username: "member",
           avatar_url: null,
           primary_role: null,

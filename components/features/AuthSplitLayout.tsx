@@ -8,7 +8,7 @@ export default function AuthSplitLayout({
 }) {
   return (
     <div className="min-h-screen bg-card lg:grid lg:grid-cols-2">
-      <aside className="relative hidden min-h-screen flex-col bg-ink text-card lg:flex">
+      <aside className="relative hidden min-h-screen flex-col bg-feature-gradient text-accent-foreground lg:flex">
         <div className="relative h-[65vh] shrink-0">
           <Image
             src="/images/login-bg.jpg"
@@ -19,7 +19,7 @@ export default function AuthSplitLayout({
             className="object-cover grayscale"
           />
           <p className="absolute left-8 top-8 z-10 font-bold tracking-widest">
-            CREWLINE
+            CINEFILE
           </p>
         </div>
 
@@ -42,7 +42,7 @@ export default function AuthSplitLayout({
       <main className="flex min-h-screen flex-col bg-card px-6 py-8 sm:px-10 lg:px-12">
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
           <p className="mb-10 font-bold tracking-widest text-ink lg:hidden">
-            CREWLINE
+            CINEFILE
           </p>
           {children}
         </div>

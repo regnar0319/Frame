@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bookmark,
   Briefcase,
   Building2,
   Compass,
@@ -62,6 +63,13 @@ export const NAV_ITEMS: NavItemConfig[] = [
     isPrimaryTab: true,
   },
   {
+    label: "Saved",
+    mobileTabLabel: "Saved",
+    href: "/saved",
+    icon: Bookmark,
+    isPrimaryTab: false,
+  },
+  {
     label: "Messages",
     mobileTabLabel: "Messages",
     href: "/messages",
@@ -76,8 +84,8 @@ export const NAV_ITEMS: NavItemConfig[] = [
     isPrimaryTab: false,
   },
   {
-    label: "Credit wallet",
-    mobileTabLabel: "Wallet",
+    label: "Payments",
+    mobileTabLabel: "Payments",
     href: "/wallet",
     icon: Wallet,
     isPrimaryTab: false,
@@ -113,10 +121,29 @@ export function SidebarContent({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const profileHref = username ? `/${username}` : "/settings";
+  const profileHref = username ? `/${username}` : null;
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
+
+  const profileCardContent = (
+    <>
+      <Avatar className="size-8 shrink-0">
+        {avatarUrl && <AvatarImage src={avatarUrl} alt={name} />}
+        <AvatarFallback className="bg-card text-meta font-medium text-ink">
+          {getInitials(name)}
+        </AvatarFallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-meta font-semibold text-ink">
+          {name}
+        </span>
+        {profileHref && (
+          <span className="text-meta text-muted">View your profile →</span>
+        )}
+      </div>
+    </>
+  );
 
   return (
     <div className="flex h-full flex-col justify-between bg-card px-3 py-6 text-ink">
@@ -125,19 +152,19 @@ export function SidebarContent({
         <Link
           href="/home"
           onClick={onNavigate}
-          className="flex flex-col gap-1 px-2 outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+          className="flex flex-col gap-1 rounded-control px-2 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         >
-          <span className="text-[20px] font-bold tracking-tight uppercase text-ink leading-none">
-            CREWLINE
+          <span className="text-title font-extrabold tracking-tight uppercase text-ink leading-none">
+            CINEFILE
           </span>
-          <span className="text-[8.5px] uppercase tracking-[0.18em] text-muted font-medium">
+          <span className="text-eyebrow uppercase tracking-widest text-muted font-medium">
             EVERY CRAFT. CONNECTED.
           </span>
         </Link>
 
         {/* WORKSPACE Nav */}
         <nav aria-label="Workspace" className="flex flex-col gap-1">
-          <span className="px-2 pb-1 text-[9.5px] uppercase tracking-[0.14em] text-muted font-medium">
+          <span className="px-2 pb-1 text-eyebrow uppercase tracking-widest text-muted font-medium">
             WORKSPACE
           </span>
           {NAV_ITEMS.map((item) => {
@@ -149,14 +176,14 @@ export function SidebarContent({
                 href={item.href}
                 onClick={onNavigate}
                 className={cn(
-                  "flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-[13px] transition-colors outline-none",
-                  "focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+                  "flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-body transition-colors outline-none",
+                  "focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                   active
-                    ? "bg-ink font-medium text-card"
-                    : "font-normal text-ink hover:bg-pill",
+                    ? "bg-accent font-medium text-accent-foreground"
+                    : "font-normal text-muted hover:bg-pill hover:text-ink",
                 )}
               >
-                <Icon className="size-[15px] shrink-0" />
+                <Icon className="size-4 shrink-0" />
                 <span className="truncate">{item.label}</span>
               </Link>
             );
@@ -165,48 +192,35 @@ export function SidebarContent({
 
         {/* 1px border-line divider above YOUR NETWORK */}
         <div className="flex flex-col gap-1.5 border-t border-line px-2 pt-4">
-          <span className="text-[9.5px] uppercase tracking-[0.14em] text-muted font-medium">
+          <span className="text-eyebrow uppercase tracking-widest text-muted font-medium">
             YOUR NETWORK
           </span>
           <div className="flex flex-col pt-0.5">
-            <span className="text-[12px] font-medium text-ink">
+            <span className="text-body font-medium text-ink">
               Mumbai Film Collective
             </span>
-            <span className="text-[10.5px] text-muted">
+            <span className="text-meta text-muted">
               Independent cinema · India
             </span>
           </div>
         </div>
       </div>
 
-      {/* User chip and Settings */}
-      <div className="flex flex-col gap-3 pt-4">
-        <Link
-          href={profileHref}
-          onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-control bg-canvas p-2.5 transition-colors hover:bg-pill outline-none focus-visible:ring-2 focus-visible:ring-ink"
-        >
-          <Avatar className="size-8 shrink-0">
-            {avatarUrl && <AvatarImage src={avatarUrl} alt={name} />}
-            <AvatarFallback className="text-[11px] font-medium text-ink bg-pill">
-              {getInitials(name)}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate text-[12px] font-semibold text-ink">
-              {name}
-            </span>
-            <span className="text-[10px] text-muted">View your profile →</span>
+      {/* Bottom profile card (links to /{username} when username exists) */}
+      <div className="pt-4">
+        {profileHref ? (
+          <Link
+            href={profileHref}
+            onClick={onNavigate}
+            className="flex items-center gap-2.5 rounded-control bg-pill p-2.5 transition-opacity hover:opacity-90 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {profileCardContent}
+          </Link>
+        ) : (
+          <div className="flex items-center gap-2.5 rounded-control bg-pill p-2.5">
+            {profileCardContent}
           </div>
-        </Link>
-
-        <Link
-          href="/settings"
-          onClick={onNavigate}
-          className="px-2 text-[12px] text-muted transition-colors hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink"
-        >
-          Settings ↗
-        </Link>
+        )}
       </div>
     </div>
   );
@@ -247,12 +261,12 @@ export function Sidebar(props: SidebarProps) {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-1 rounded-control py-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink",
-                active ? "font-semibold text-ink" : "text-muted hover:text-ink",
+                "flex flex-1 flex-col items-center justify-center gap-1 rounded-control py-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                active ? "font-semibold text-accent" : "text-muted hover:text-ink",
               )}
             >
               <Icon className="size-4 shrink-0" />
-              <span className="text-[10.5px] leading-none">{item.mobileTabLabel}</span>
+              <span className="text-eyebrow leading-none">{item.mobileTabLabel}</span>
             </Link>
           );
         })}

@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { cursorQuerySchema } from "@/lib/validators";
 import type { FeedPost } from "@/components/features/PostCard";
 import type { Database } from "@/types/database";
 
@@ -105,7 +104,7 @@ async function enrichFeedPosts(
   return posts.map((post) => {
     const author = authorMap.get(post.author_id) ?? {
       id: post.author_id,
-      full_name: "Crewline member",
+      full_name: "CineFile member",
       username: "member",
       avatar_url: null,
       headline: null,

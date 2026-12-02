@@ -11,7 +11,6 @@ import {
   MoreHorizontal,
   Play,
   Send,
-  Share2,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -385,7 +384,7 @@ export function PostCardActions({
               type="submit"
               size="sm"
               disabled={commentSubmitting || !commentBody.trim()}
-              className="h-8 px-3 text-[11px] bg-ink text-card"
+              className="h-8 px-3 text-[11px] bg-accent text-accent-foreground hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent"
             >
               <Send className="size-3" />
               <span>Post</span>
