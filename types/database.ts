@@ -946,6 +946,7 @@ export type Database = {
           payment_rating: number
           reviewer_id: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           communication_rating: number
@@ -1014,6 +1015,80 @@ export type Database = {
           {
             foreignKeyName: "organization_members_profile_id_fkey"
             columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_verifications: {
+        Row: {
+          company_name: string
+          created_at: string
+          id: string
+          organization_id: string
+          registration_id: string
+          registration_type: Database["public"]["Enums"]["org_registration_type"]
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          showreel_url: string | null
+          status: Database["public"]["Enums"]["org_verification_status"]
+          submitted_by: string
+          updated_at: string
+          website_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_name: string
+          created_at?: string
+          id?: string
+          organization_id: string
+          registration_id: string
+          registration_type: Database["public"]["Enums"]["org_registration_type"]
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          showreel_url?: string | null
+          status?: Database["public"]["Enums"]["org_verification_status"]
+          submitted_by: string
+          updated_at?: string
+          website_url: string
+        }
+        Update: {
+          company_name?: string
+          created_at?: string
+          id?: string
+          organization_id?: string
+          registration_id?: string
+          registration_type?: Database["public"]["Enums"]["org_registration_type"]
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          showreel_url?: string | null
+          status?: Database["public"]["Enums"]["org_verification_status"]
+          submitted_by?: string
+          updated_at?: string
+          website_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_verifications_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_verifications_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_verifications_submitted_by_fkey"
+            columns: ["submitted_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -1130,6 +1205,30 @@ export type Database = {
             foreignKeyName: "payments_profile_id_fkey"
             columns: ["profile_id"]
             isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_admins: {
+        Row: {
+          created_at: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          profile_id: string
+        }
+        Update: {
+          created_at?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_admins_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -2103,6 +2202,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       match_talent_for_job: {
         Args: { p_job: string; p_limit?: number }
         Returns: {
@@ -2129,6 +2229,14 @@ export type Database = {
         }[]
       }
       refresh_profile_stats: { Args: { p: string }; Returns: undefined }
+      review_organization_verification: {
+        Args: {
+          p_reason?: string
+          p_request: string
+          p_status: Database["public"]["Enums"]["org_verification_status"]
+        }
+        Returns: undefined
+      }
       saved_by_departments: { Args: { p_post: string }; Returns: string[] }
       search_professionals: {
         Args: {
@@ -2204,7 +2312,9 @@ export type Database = {
         | "introduction"
         | "job_match"
         | "spotlight_started"
+      org_registration_type: "gst" | "cin" | "other"
       org_role: "owner" | "admin" | "recruiter"
+      org_verification_status: "pending" | "verified" | "rejected"
       pay_unit: "project" | "day" | "month" | "hour"
       payment_status: "created" | "authorized" | "paid" | "failed" | "refunded"
       position_status: "open" | "invited" | "confirmed"
@@ -2393,7 +2503,9 @@ export const Constants = {
         "job_match",
         "spotlight_started",
       ],
+      org_registration_type: ["gst", "cin", "other"],
       org_role: ["owner", "admin", "recruiter"],
+      org_verification_status: ["pending", "verified", "rejected"],
       pay_unit: ["project", "day", "month", "hour"],
       payment_status: ["created", "authorized", "paid", "failed", "refunded"],
       position_status: ["open", "invited", "confirmed"],
