@@ -253,7 +253,7 @@ export async function GET(request: NextRequest) {
         commitments: p.commitments ?? [],
         owner: {
           id: p.owner_id,
-          name: owner?.full_name ?? "Crewline Member",
+          name: owner?.full_name ?? "CineFile Member",
           username: owner?.username ?? "member",
           avatarUrl: owner?.avatar_url ?? null,
         },

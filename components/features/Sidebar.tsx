@@ -147,7 +147,7 @@ export function SidebarContent({
           className="flex flex-col gap-1 rounded-control px-2 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         >
           <span className="text-title font-extrabold tracking-tight uppercase text-ink leading-none">
-            CREWLINE
+            CINEFILE
           </span>
           <span className="text-eyebrow uppercase tracking-widest text-muted font-medium">
             EVERY CRAFT. CONNECTED.

@@ -473,7 +473,7 @@ export default async function OrganizationPage({ params }: PageProps) {
           <div className="space-y-3">
             {reviews.map((review) => {
               const reviewerName =
-                review.reviewer?.fullName ?? "Crewline Member";
+                review.reviewer?.fullName ?? "CineFile Member";
               const reviewerHref = review.reviewer?.username
                 ? `/${review.reviewer.username}`
                 : null;

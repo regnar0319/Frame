@@ -104,7 +104,7 @@ async function enrichFeedPosts(
   return posts.map((post) => {
     const author = authorMap.get(post.author_id) ?? {
       id: post.author_id,
-      full_name: "Crewline member",
+      full_name: "CineFile member",
       username: "member",
       avatar_url: null,
       headline: null,

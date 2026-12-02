@@ -391,7 +391,7 @@ export default async function RecruiterJobPage({
               label:
                 verifiedCreditsCount > 0
                   ? `${verifiedCreditsCount} verified industry credits`
-                  : "Active Crewline portfolio",
+                  : "Active CineFile portfolio",
             },
             {
               id: `${application.id}-avail`,
@@ -419,7 +419,7 @@ export default async function RecruiterJobPage({
               username: applicant.username,
               avatarUrl: applicant.avatar_url,
               primaryCraft:
-                applicant.headline || department || "Crewline Professional",
+                applicant.headline || department || "CineFile Professional",
               locationLabel: applicant.city || "India",
               availabilityLabel: avail,
               verifiedCreditsCount,

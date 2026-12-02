@@ -81,7 +81,7 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
               Keep track of productions, open crew roles, and creative collaborations by bookmarking them.
             </p>
             <Button asChild variant="default" size="sm" className="mt-2 text-[12px]">
-              <Link href="/login">Sign in to Crewline</Link>
+              <Link href="/login">Sign in to CineFile</Link>
             </Button>
           </div>
         ) : savedProjects.length === 0 ? (
@@ -472,7 +472,7 @@ export default async function ProjectsPage({ searchParams }: PageProps) {
                 Built on trust, verified credits, and fair sets
               </h3>
               <p className="text-[12px] text-muted">
-                Every production on CREWLINE commits to human-first filmmaking standards.
+                Every production on CINEFILE commits to human-first filmmaking standards.
               </p>
             </div>
 

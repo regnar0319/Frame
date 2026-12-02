@@ -103,8 +103,8 @@ export function PayoutActions({
 
   const confirmText =
     nextStatus === "paid"
-      ? `Confirm: you've paid ${otherPartyName} ${totalLabel} outside Crewline?`
-      : `Confirm: release ${totalLabel} to ${otherPartyName}? Crewline records this; it doesn't move money.`;
+      ? `Confirm: you've paid ${otherPartyName} ${totalLabel} outside CineFile?`
+      : `Confirm: release ${totalLabel} to ${otherPartyName}? CineFile records this; it doesn't move money.`;
 
   return (
     <div className="space-y-2">

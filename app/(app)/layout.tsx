@@ -44,7 +44,7 @@ export default async function AppLayout({
   }
 
   // Safe demo profile used only in development preview mode when unauthenticated
-  const name = user ? (profile?.full_name ?? "Crewline Member") : "Aditi Rao";
+  const name = user ? (profile?.full_name ?? "CineFile Member") : "Aditi Rao";
   const username = user ? (profile?.username ?? "") : "aditi";
   const avatar = user ? (profile?.avatar_url ?? null) : "/images/aditi.jpg";
 

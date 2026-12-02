@@ -106,7 +106,7 @@ export function RecruiterSwipeDeck({
               card.primary_role ??
               card.headline ??
               existing?.primaryCraft ??
-              "Crewline Professional",
+              "CineFile Professional",
             locationLabel: card.city ?? existing?.locationLabel ?? "India",
             availabilityLabel: avail,
             verifiedCreditsCount: card.verifiedCreditsCount,

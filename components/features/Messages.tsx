@@ -518,7 +518,7 @@ export default function Messages() {
                           <span className="mt-0.5 flex items-center justify-between gap-2">
                             <span className="min-w-0">
                               <span className="block truncate text-meta text-muted">
-                                {member?.primary_role || "Crewline member"}
+                                {member?.primary_role || "CineFile member"}
                               </span>
                               <span className="block truncate text-meta text-muted">
                                 {preview}
@@ -574,7 +574,7 @@ export default function Messages() {
                   </p>
                   <p className="truncate text-meta text-muted">
                     {selectedConversation.otherMember?.primary_role ??
-                      "Crewline member"}
+                      "CineFile member"}
                   </p>
                 </div>
                 {selectedConversation.otherMember?.username && (
